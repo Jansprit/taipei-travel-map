@@ -717,7 +717,7 @@ async function setBaseLayer(k, silent){
   baseLayer = k;
   localStorage.setItem("taipeiBaseLayer", k);
   buildLayerOpts();
-  if(k === "model"){ baseTex = null; setLoadProgress(1); return; }
+  if(k === "model"){ baseTex = null; buildLayerOpts(); setLoadProgress(1); return; }
   if(baseBuilding) return;
   baseBuilding = true;
   setLoadProgress(0.05);
@@ -757,7 +757,7 @@ function buildLayerOpts(){
   document.getElementById("keyrow").classList.toggle("show", !!LAYERS[baseLayer].needKey || !!googleKey);
   document.getElementById("attrib").textContent = baseTex ? ("目前底圖：" + baseTex.attr) : "";
   const al = document.getElementById("attrline");
-  if(al) al.textContent = baseTex ? ("底圖來源：" + baseTex.attr) : "";
+  if(al) al.textContent = "底圖來源：" + (baseTex ? baseTex.attr : (LAYERS[baseLayer] ? LAYERS[baseLayer].attr : ""));
   const lb = document.getElementById("layerbtn");
   if(lb) lb.classList.toggle("on", baseLayer !== "model");
   const bs = document.getElementById("brandsub");
