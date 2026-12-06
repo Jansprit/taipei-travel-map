@@ -682,6 +682,30 @@ function setLoadProgress(p){
   bar.classList.toggle("show", p<1);
   bar.firstElementChild.style.width = Math.round(p*100)+"%";
 }
+// 瓦片以網格對齊，比地圖板範圍多出約 2 公里；裁切到地圖板邊界，
+// 避免影像溢出面板、與自繪 3D 邊框不一致。
+function cropToSlab(tex){
+  const xW = (tex.lonW-LON0)*MX, xE = (tex.lonE-LON0)*MX;
+  const zN = -(tex.latN-LAT0)*MY, zS = -(tex.latS-LAT0)*MY;
+  const uSpan = xE-xW, vSpan = zS-zN;
+  if(!(uSpan>0) || !(vSpan>0)) return tex;
+  const px0 = Math.max(0, Math.floor((SLAB.x0-xW)/uSpan*tex.w));
+  const px1 = Math.min(tex.w, Math.ceil((SLAB.x1-xW)/uSpan*tex.w));
+  const py0 = Math.max(0, Math.floor((SLAB.z0-zN)/vSpan*tex.h));
+  const py1 = Math.min(tex.h, Math.ceil((SLAB.z1-zN)/vSpan*tex.h));
+  if(px1-px0 < 16 || py1-py0 < 16) return tex;
+  const cv = document.createElement("canvas");
+  cv.width = px1-px0; cv.height = py1-py0;
+  cv.getContext("2d").drawImage(tex.img, px0, py0, cv.width, cv.height, 0, 0, cv.width, cv.height);
+  return {
+    img: cv, w: cv.width, h: cv.height, failRatio: tex.failRatio,
+    lonW: LON0 + (xW + px0/tex.w*uSpan)/MX,
+    lonE: LON0 + (xW + px1/tex.w*uSpan)/MX,
+    latN: LAT0 - (zN + py0/tex.h*vSpan)/MY,
+    latS: LAT0 - (zN + py1/tex.h*vSpan)/MY,
+    attr: tex.attr
+  };
+}
 async function setBaseLayer(k, silent){
   const L = LAYERS[k];
   if(L.needKey && !googleKey){
@@ -699,10 +723,10 @@ async function setBaseLayer(k, silent){
   setLoadProgress(0.05);
   try{
     if(k === "groad" || k === "gsat"){
-      baseTex = await fetchGoogle(k);
+      baseTex = cropToSlab(await fetchGoogle(k));
     }else{
       const zoom = pickZoom(regionBox(), 1600);
-      baseTex = await stitchTiles(k, regionBox(), zoom);
+      baseTex = cropToSlab(await stitchTiles(k, regionBox(), zoom));
       if(baseTex.failRatio > 0.25){ toast("部分底圖瓦片無法載入，已保留可用的部分"); }
     }
     buildLayerOpts();
@@ -774,21 +798,19 @@ function drawBaseTexture(B){
   const tex = baseTex;
   const xW = (tex.lonW-LON0)*MX, xE = (tex.lonE-LON0)*MX;
   const zN = -(tex.latN-LAT0)*MY, zS = -(tex.latS-LAT0)*MY;
-  const T = [[SLAB.x0,0,SLAB.z0],[SLAB.x1,0,SLAB.z0],[SLAB.x1,0,SLAB.z1],[SLAB.x0,0,SLAB.z1]];
-  const Tp = T.map(p=>projectPoint(p[0],p[1],p[2],B));
-  if(Tp.some(p=>!p)) return;
+  const uSpan = xE-xW, vSpan = zS-zN;
+  if(!(uSpan>0) || !(vSpan>0)) return;
+  // 只用螢幕可見範圍：近距離時 slab 近端角點可能落在相機後方，四角多邊形算不出來，
+  // 若依賴四角就會整段跳過貼圖（只剩深色地面）。
+  const sx0 = 0, sx1 = W;
+  const sy0 = Math.max(0, horizonY(B)), sy1 = H;
+  if(sy1<=sy0) return;
   ctx.save();
-  ctx.beginPath(); ctx.moveTo(Tp[0].x,Tp[0].y);
-  for(let i=1;i<4;i++) ctx.lineTo(Tp[i].x,Tp[i].y);
-  ctx.closePath(); ctx.clip();
-  // work only inside the visible screen area
-  const sx0 = Math.max(0, Math.min(Tp[0].x,Tp[1].x,Tp[2].x,Tp[3].x));
-  const sx1 = Math.min(W, Math.max(Tp[0].x,Tp[1].x,Tp[2].x,Tp[3].x));
-  const sy0 = Math.max(0, Math.max(Math.min(Tp[0].y,Tp[1].y,Tp[2].y,Tp[3].y), horizonY(B)));
-  const sy1 = Math.min(H, Math.max(Tp[0].y,Tp[1].y,Tp[2].y,Tp[3].y));
-  if(sx1<=sx0 || sy1<=sy0){ ctx.restore(); return; }
-  const COLS = 10, ROWS = 18;
-  const uv = p => ({u:(p.x-xW)/(xE-xW)*tex.w, v:(p.z-zN)/(zS-zN)*tex.h});
+  ctx.beginPath(); ctx.rect(sx0, sy0, sx1-sx0, sy1-sy0); ctx.clip();
+  const CS = 72;                                    // 每格約 72 像素，近看時紋理較銳利
+  const COLS = Math.max(6, Math.min(32, Math.ceil((sx1-sx0)/CS)));
+  const ROWS = Math.max(6, Math.min(28, Math.ceil((sy1-sy0)/CS)));
+  const uv = p => ({u:(p.x-xW)/uSpan*tex.w, v:(p.z-zN)/vSpan*tex.h});
   for(let r=0;r<ROWS;r++){
     const ya = sy0 + (sy1-sy0)*r/ROWS;
     const yb = sy0 + (sy1-sy0)*(r+1)/ROWS;
