@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>台北 3D 旅行地圖｜23 處景點微縮導覽</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2237'/%3E%3Cpath d='M32 12c-7.7 0-14 6.1-14 13.6 0 9.8 12.2 24.6 12.7 25.1.4.4 1.2.4 1.6 0C32.8 50.2 46 35.4 46 25.6 46 18.1 39.7 12 32 12z' fill='%23f7b733'/%3E%3Ccircle cx='32' cy='25.5' r='5.4' fill='%230b2237'/%3E%3C/svg%3E">
 <style>
 :root{
   --ink:#071320;
@@ -298,7 +299,7 @@ body.collapsed .layerpop{right:16px}
 
 <div class="brand">
   <h1>台北<span>．</span>散步地圖</h1>
-  <p>23 SPOTS · 3D MODEL MAP</p>
+  <p id="brandsub">23 處景點 · 3D 微縮模型</p>
   <p class="attr" id="attrline"></p>
 </div>
 
@@ -315,7 +316,7 @@ body.collapsed .layerpop{right:16px}
   <h5>底圖圖層</h5>
   <div id="layeropts"></div>
   <div class="keyrow" id="keyrow">
-    <label>Google Maps 金鑰（Google Cloud → Maps Static API）<br>貼上後 Google 圖層即可使用，僅存在本機瀏覽器。</label>
+    <label for="gkey">Google Maps 金鑰（Google Cloud → Maps Static API）<br>貼上後 Google 圖層即可使用，僅存在本機瀏覽器。</label>
     <input id="gkey" type="text" placeholder="AIza..." autocomplete="off" spellcheck="false">
     <div class="acts">
       <button class="pri" id="keysave">套用</button>
@@ -578,11 +579,11 @@ const FONT_SERIF = '"Noto Serif TC","Songti TC","PMing LiU",serif';
    base map layers
    ============================================================ */
 const LAYERS = {
-  model: {label:"微縮模型", sub:"自繪 3D 底圖（離線可用）", sw:"linear-gradient(135deg,#0e2438,#1d5273)", attr:"自繪 3D 圖層"},
-  street:{label:"街道圖（Esri）", sub:"免金鑰街道底圖", sw:"linear-gradient(135deg,#f4f1e8,#d6cfbe)", attr:"© Esri、HERE、TomTom"},
-  esri:  {label:"衛星影像（Esri）", sub:"免金鑰衛星底圖", sw:"linear-gradient(135deg,#33492e,#8a7b52)", attr:"© Esri、Maxar、Earthstar Geographics"},
-  groad: {label:"Google 街道圖", sub:"Google Maps 街景圖（需金鑰）", sw:"linear-gradient(135deg,#efe9d8,#c2c6ac)", attr:"© Google", needKey:true},
-  gsat:  {label:"Google 衛星圖", sub:"Google Maps 衛星影像（需金鑰）", sw:"linear-gradient(135deg,#2f4a2c,#7d7a4a)", attr:"© Google", needKey:true}
+  model: {label:"微縮模型", short:"微縮模型", sub:"自繪 3D 底圖（離線可用）", sw:"linear-gradient(135deg,#0e2438,#1d5273)", attr:"自繪 3D 圖層"},
+  street:{label:"街道圖（Esri）", short:"街道圖", sub:"免金鑰街道底圖", sw:"linear-gradient(135deg,#f4f1e8,#d6cfbe)", attr:"© Esri、HERE、TomTom"},
+  esri:  {label:"衛星影像（Esri）", short:"衛星影像", sub:"免金鑰衛星底圖", sw:"linear-gradient(135deg,#33492e,#8a7b52)", attr:"© Esri、Maxar、Earthstar Geographics"},
+  groad: {label:"Google 街道圖", short:"Google 街道圖", sub:"Google Maps 街景圖（需金鑰）", sw:"linear-gradient(135deg,#efe9d8,#c2c6ac)", attr:"© Google", needKey:true},
+  gsat:  {label:"Google 衛星圖", short:"Google 衛星圖", sub:"Google Maps 衛星影像（需金鑰）", sw:"linear-gradient(135deg,#2f4a2c,#7d7a4a)", attr:"© Google", needKey:true}
 };
 let baseLayer = localStorage.getItem("taipeiBaseLayer") || "model";
 if(!LAYERS[baseLayer]) baseLayer = "model";
@@ -735,6 +736,8 @@ function buildLayerOpts(){
   if(al) al.textContent = baseTex ? ("底圖來源：" + baseTex.attr) : "";
   const lb = document.getElementById("layerbtn");
   if(lb) lb.classList.toggle("on", baseLayer !== "model");
+  const bs = document.getElementById("brandsub");
+  if(bs) bs.textContent = SPOTS.length+" 處景點 · 3D "+(LAYERS[baseLayer] ? LAYERS[baseLayer].short : "微縮模型");
 }
 
 function horizonY(B){
@@ -1232,7 +1235,7 @@ function renderPanel(){
         '<h3>'+s.label+'</h3>'+
         '<p class="tag">'+s.city+'<span class="sep">|</span>'+s.tagline+'</p>'+
         '<div class="sect"><h4>主要看點</h4><ul>'+s.highlights.map(h=>'<li>'+h+'</li>').join("")+'</ul></div>'+
-        '<div class="sect"><h4>遊玩 tips</h4><ul>'+s.tips.map(h=>'<li class="tip">'+h+'</li>').join("")+'</ul></div>'+
+        '<div class="sect"><h4>遊玩貼士</h4><ul>'+s.tips.map(h=>'<li class="tip">'+h+'</li>').join("")+'</ul></div>'+
         '<div class="facts">'+
           '<div class="fact"><span>地址</span><div>'+s.address+'</div></div>'+
           '<div class="fact"><span>交通</span><div>'+s.transit+'</div></div>'+
@@ -1274,7 +1277,7 @@ function renderPanel(){
    camera flight
    ============================================================ */
 function flyToSpot(s, dist){
-  if(!s) return;
+  if(!s || typeof s !== "object" || !isFinite(s.wx) || !isFinite(s.wz)) return;
   fly = { t0:performance.now(), dur:1250,
     from:{tx:cam.tx, tz:cam.tz, dist:cam.dist, pitch:cam.pitch},
     to:{tx:s.wx, tz:s.wz, dist:dist||4200, pitch:cam.pitch} };

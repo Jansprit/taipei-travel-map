@@ -127,6 +127,11 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(html)
     print("wrote", OUT, "%.2f MB" % (os.path.getsize(OUT) / 1048576))
+    # keep the GitHub Pages entry point (index.html) in sync with the desktop deliverable
+    idx = os.path.join(BASE, "index.html")
+    with open(idx, "w", encoding="utf-8", newline="\n") as f:
+        f.write(html)
+    print("wrote", idx, "%.2f MB" % (os.path.getsize(idx) / 1048576))
 
 
 def key_tier(key):
