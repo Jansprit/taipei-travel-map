@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台北 3D 旅行地圖｜23 處景點微縮導覽</title>
+<style>
+:root{
+  --ink:#071320;
+  --ink-2:#0c1e30;
+  --panel:rgba(9,22,38,.88);
+  --panel-solid:#0a1a2c;
+  --line:rgba(160,200,235,.16);
+  --line-strong:rgba(180,215,245,.3);
+  --text:#e8f1f8;
+  --text-dim:#9fb4c8;
+  --text-faint:#6f879c;
+  --gold:#ffcf5c;
+  --gold-deep:#f7b733;
+  --coral:#f2765b;
+  --teal:#45c4b0;
+  --shadow:0 18px 48px rgba(0,0,0,.55);
+  --serif:"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+  --mono:"SF Mono","Consolas","Roboto Mono",monospace;
+  --panel-w:390px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:#071320;color:var(--text);font-family:var(--sans);
+  overflow:hidden;overscroll-behavior:none;
+}
+#stage{position:fixed;inset:0}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#map.dragging{cursor:grabbing}
+
+/* ---------- floating brand ---------- */
+.brand{
+  position:fixed;left:22px;top:20px;z-index:6;pointer-events:none;
+  text-shadow:0 2px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6);
+}
+.brand::before{
+  content:"";position:absolute;left:-30px;top:-34px;width:340px;height:150px;z-index:-1;
+  background:radial-gradient(ellipse at 22% 40%, rgba(4,12,22,.62), rgba(4,12,22,0) 70%);
+  pointer-events:none;
+}
+.brand h1{
+  margin:0;font-family:var(--serif);font-weight:700;font-size:26px;letter-spacing:.06em;
+  color:#fff;
+}
+.brand h1 span{color:var(--gold)}
+.brand p{margin:4px 0 0;font-size:12px;letter-spacing:.22em;color:var(--text-dim);font-family:var(--mono)}
+.brand .attr{margin-top:5px;font-size:10px;letter-spacing:.04em;color:var(--text-faint);font-family:var(--sans);max-width:280px}
+
+/* ---------- tour bar ---------- */
+.tourbar{
+  position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
+  padding:9px 12px;border-radius:16px;
+  background:rgba(8,20,34,.86);border:1px solid var(--line);
+  box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  max-width:min(760px,calc(100vw - 40px));
+}
+.tourbar .grp{display:flex;align-items:center;gap:6px}
+.rchip{
+  font-size:12.5px;padding:6px 11px;border-radius:9px;cursor:pointer;white-space:nowrap;
+  color:var(--text-dim);background:rgba(255,255,255,.04);border:1px solid transparent;
+  transition:.18s;font-family:var(--sans);
+}
+.rchip:hover{color:var(--text);background:rgba(255,255,255,.09)}
+.rchip.on{color:#10202e;background:var(--gold);border-color:var(--gold);font-weight:600}
+.iconbtn{
+  width:34px;height:34px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--text);cursor:pointer;font-size:14px;
+  display:grid;place-items:center;transition:.18s;padding:0;
+}
+.iconbtn:hover{background:rgba(255,255,255,.12);border-color:var(--line-strong)}
+.iconbtn.play{background:var(--gold);color:#10202e;border-color:var(--gold);font-size:13px;font-weight:700}
+.iconbtn.play:hover{filter:brightness(1.1)}
+.iconbtn.on{background:var(--teal);color:#062019;border-color:var(--teal)}
+.tsep{width:1px;height:22px;background:var(--line)}
+.tlabel{font-size:12px;color:var(--text-faint);font-family:var(--mono);letter-spacing:.05em;white-space:nowrap}
+.tlabel b{color:var(--gold);font-weight:600}
+
+/* ---------- side panel ---------- */
+.panel{
+  position:fixed;right:0;top:0;bottom:0;width:var(--panel-w);z-index:8;
+  background:var(--panel);border-left:1px solid var(--line);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  display:flex;flex-direction:column;
+  transition:transform .42s cubic-bezier(.4,0,.2,1);
+  box-shadow:-24px 0 60px rgba(0,0,0,.45);
+}
+body.collapsed .panel{transform:translateX(100%)}
+.panelhead{padding:16px 18px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.panelhead .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.panelhead h2{margin:0;font-family:var(--serif);font-size:17px;letter-spacing:.05em}
+.panelhead .hintline{margin:6px 0 0;font-size:11.5px;color:var(--text-faint);line-height:1.5}
+.search{
+  margin-top:11px;width:100%;padding:9px 11px;border-radius:10px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);
+  font-family:var(--sans);font-size:13px;outline:none;
+}
+.search:focus{border-color:rgba(255,207,92,.55);background:rgba(255,255,255,.08)}
+.search::placeholder{color:var(--text-faint)}
+.panelbody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 26px}
+.panelbody::-webkit-scrollbar{width:8px}
+.panelbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:8px}
+.panelbody::-webkit-scrollbar-track{background:transparent}
+
+/* station list */
+.listhead{
+  display:flex;align-items:center;justify-content:space-between;
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--text-faint);
+  margin:18px 0 8px;text-transform:uppercase;
+}
+.spotrow{
+  display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:11px;
+  cursor:pointer;border:1px solid transparent;transition:.15s;margin-bottom:2px;
+}
+.spotrow:hover{background:rgba(255,255,255,.05)}
+.spotrow.on{background:rgba(255,207,92,.1);border-color:rgba(255,207,92,.35)}
+.spotrow .num{
+  flex:0 0 26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  font-family:var(--mono);font-size:11px;font-weight:700;color:#0b1a2a;
+}
+.spotrow .nm{flex:1;min-width:0}
+.spotrow .nm b{display:block;font-size:13.5px;font-weight:600;letter-spacing:.02em}
+.spotrow .nm span{display:block;font-size:11px;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spotrow .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+
+/* detail card */
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.035)}
+.card .ph{position:relative;background:#0a1626;aspect-ratio:4/3;overflow:hidden}
+.card .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.card .ph .badge{
+  position:absolute;left:10px;top:10px;font-family:var(--mono);font-size:10px;
+  letter-spacing:.1em;padding:4px 8px;border-radius:7px;background:rgba(6,16,26,.78);
+  border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(6px);
+}
+.card .ph .badge b{color:var(--gold)}
+.card .cap{
+  padding:7px 11px;font-size:10.5px;line-height:1.6;color:var(--text-faint);
+  background:rgba(0,0,0,.28);border-bottom:1px solid var(--line);
+}
+.card .cap a{color:var(--text-dim)}
+.card .in{padding:14px 15px 16px}
+.card h3{margin:0 0 4px;font-family:var(--serif);font-size:20px;letter-spacing:.04em}
+.card .tag{margin:0 0 10px;font-size:12px;color:var(--gold);letter-spacing:.04em}
+.card .tag .sep{color:var(--text-faint);margin:0 6px}
+.card .tag .city{color:var(--text-dim)}
+.sect{margin-top:13px}
+.sect h4{
+  margin:0 0 6px;font-size:11px;letter-spacing:.18em;color:var(--text-faint);
+  font-family:var(--mono);text-transform:uppercase;display:flex;align-items:center;gap:7px;
+}
+.sect h4::after{content:"";flex:1;height:1px;background:var(--line)}
+.card ul{margin:0;padding-left:16px}
+.card li{font-size:13px;line-height:1.72;color:#dbe7f1;margin-bottom:3px}
+.card li::marker{color:var(--gold)}
+.card li.tip::marker{color:var(--teal)}
+.facts{margin-top:14px;border-top:1px dashed var(--line-strong);padding-top:11px;display:grid;gap:7px}
+.fact{display:grid;grid-template-columns:62px 1fr;gap:9px;font-size:12.2px;line-height:1.6}
+.fact span{color:var(--text-faint);font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;padding-top:2px}
+.fact div{color:#d6e3ee}
+.gmlink{color:var(--gold);text-decoration:none;border-bottom:1px dashed rgba(255,207,92,.45);padding-bottom:1px}
+.gmlink:hover{color:#fff;border-bottom-color:#fff}
+.gmlinksep{color:var(--text-faint);margin:0 6px}
+.empty{
+  border:1px dashed var(--line-strong);border-radius:14px;padding:20px 16px;
+  color:var(--text-dim);font-size:13px;line-height:1.8;text-align:center;
+}
+.empty b{color:var(--gold);display:block;font-family:var(--serif);font-size:16px;margin-bottom:6px}
+.kbd{
+  display:inline-block;padding:1px 6px;border-radius:5px;border:1px solid var(--line-strong);
+  font-family:var(--mono);font-size:11px;color:var(--text-dim);background:rgba(255,255,255,.05);
+}
+
+/* ---------- collapse handle ---------- */
+.handle{
+  position:fixed;right:var(--panel-w);top:50%;transform:translate(50%,-50%);z-index:9;
+  width:22px;height:62px;border-radius:11px;border:1px solid var(--line);
+  background:rgba(9,22,38,.9);backdrop-filter:blur(10px);color:var(--text-dim);
+  cursor:pointer;display:grid;place-items:center;font-size:12px;
+  transition:right .42s cubic-bezier(.4,0,.2,1),color .2s;
+}
+.handle:hover{color:var(--gold)}
+body.collapsed .handle{right:0;transform:translate(0,-50%)}
+.minipanel{
+  position:fixed;right:16px;bottom:16px;z-index:8;display:none;gap:8px;
+}
+body.collapsed .minipanel{display:flex}
+
+/* ---------- legend ---------- */
+.legend{
+  position:fixed;left:22px;bottom:20px;z-index:6;
+  padding:12px 14px;border-radius:14px;background:rgba(8,20,34,.82);
+  border:1px solid var(--line);backdrop-filter:blur(12px);max-width:270px;
+  box-shadow:var(--shadow);
+}
+.legend h5{margin:0 0 9px;font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--text-faint);text-transform:uppercase}
+.legend .lg{display:flex;align-items:center;gap:9px;font-size:12px;margin-bottom:6px;color:#d4e2ee}
+.legend .lg .bars{display:flex;align-items:flex-end;gap:2px;height:16px;width:26px}
+.legend .lg .bars i{display:block;width:7px;border-radius:2px 2px 0 0}
+.legend .note{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:10.5px;line-height:1.6;color:var(--text-faint)}
+.scalebar{margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--text-faint);display:flex;align-items:center;gap:7px}
+.scalebar i{display:block;height:6px;border-left:1px solid var(--text-faint);border-right:1px solid var(--text-faint);border-bottom:1px solid var(--text-faint)}
+
+/* ---------- map overlay controls ---------- */
+.mapctl{
+  position:fixed;right:calc(var(--panel-w) + 16px);top:20px;z-index:6;
+  display:flex;flex-direction:column;gap:6px;transition:right .42s cubic-bezier(.4,0,.2,1);
+}
+body.collapsed .mapctl{right:16px}
+.mapctl .iconbtn{background:rgba(9,22,38,.85);backdrop-filter:blur(10px);width:32px;height:32px}
+.mapctl .iconbtn.on{background:var(--gold);color:#10202e;border-color:var(--gold)}
+/* ---------- layer switcher ---------- */
+.layerpop{
+  position:fixed;right:calc(var(--panel-w) + 16px);top:230px;z-index:14;width:264px;
+  background:rgba(9,22,38,.94);border:1px solid var(--line);border-radius:14px;
+  padding:12px 13px 13px;box-shadow:var(--shadow);backdrop-filter:blur(14px);
+  transition:right .42s cubic-bezier(.4,0,.2,1),opacity .2s,transform .2s;
+}
+body.collapsed .layerpop{right:16px}
+.layerpop.hidden{opacity:0;transform:translateY(-6px);pointer-events:none}
+.layerpop h5{margin:0 0 9px;font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--text-faint);text-transform:uppercase}
+.lopt{
+  display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;
+  font-size:12.5px;color:#d6e3ee;border:1px solid transparent;transition:.15s;margin-bottom:2px;
+}
+.lopt:hover{background:rgba(255,255,255,.06)}
+.lopt.on{background:rgba(255,207,92,.13);border-color:rgba(255,207,92,.4);color:#fff}
+.lopt .sw{width:22px;height:22px;border-radius:6px;flex:0 0 auto;border:1px solid rgba(255,255,255,.22);background-size:cover;background-position:center}
+.lopt .tx{flex:1;min-width:0}
+.lopt .tx b{display:block;font-weight:600;font-size:12.5px}
+.lopt .tx span{display:block;font-size:10.5px;color:var(--text-faint);margin-top:1px}
+.keyrow{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:none}
+.keyrow.show{display:block}
+.keyrow label{display:block;font-size:11px;color:var(--text-dim);margin-bottom:6px;line-height:1.5}
+.keyrow input{
+  width:100%;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.06);
+  border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:11px;outline:none;
+}
+.keyrow input:focus{border-color:rgba(255,207,92,.5)}
+.keyrow .acts{display:flex;gap:6px;margin-top:7px}
+.keyrow .acts button{
+  flex:1;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+  color:var(--text);font-size:11.5px;cursor:pointer;font-family:var(--sans);
+}
+.keyrow .acts button:hover{background:rgba(255,255,255,.12)}
+.keyrow .acts button.pri{background:var(--gold);color:#10202e;border-color:var(--gold);font-weight:600}
+.attrib{margin-top:9px;font-size:10px;color:var(--text-faint);line-height:1.5}
+.loadbar{
+  margin-top:8px;height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;display:none;
+}
+.loadbar.show{display:block}
+.loadbar i{display:block;height:100%;width:0%;background:var(--gold);transition:width .2s}
+.tip{
+  position:fixed;z-index:12;pointer-events:none;opacity:0;transition:opacity .12s;
+  background:rgba(6,16,27,.94);border:1px solid var(--line-strong);border-radius:10px;
+  padding:7px 11px;font-size:12.5px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.5);
+  transform:translate(-50%,-140%);
+}
+.tip.show{opacity:1}
+.tip small{display:block;color:var(--text-faint);font-size:10.5px;font-family:var(--mono);margin-top:2px}
+
+.toast{
+  position:fixed;left:50%;top:22px;transform:translate(-50%,-14px);z-index:20;
+  background:rgba(6,16,27,.94);border:1px solid var(--line-strong);border-radius:11px;
+  padding:9px 16px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;
+  box-shadow:var(--shadow);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:880px){
+  :root{--panel-w:100vw}
+  .panel{width:100vw;top:auto;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:18px 18px 0 0}
+  body.collapsed .panel{transform:translateY(calc(100% - 44px))}
+  body:not(.collapsed) .handle{display:none}
+  body.collapsed .handle{right:14px;top:auto;bottom:10px;transform:none;width:auto;height:auto;padding:6px 10px;border-radius:10px;background:rgba(9,22,38,.92)}
+  .legend{display:none}
+  .brand h1{font-size:20px}
+  .tourbar{bottom:calc(62vh + 8px);padding:7px 9px;gap:7px}
+  body.collapsed .tourbar{bottom:52px}
+  .mapctl{right:12px;top:60px}
+  .layerpop{right:12px;top:104px;width:calc(100vw - 24px);max-width:300px}
+  body.collapsed .layerpop{right:12px}
+  .minipanel{right:12px;bottom:52px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="map"></canvas></div>
+
+<div class="brand">
+  <h1>台北<span>．</span>散步地圖</h1>
+  <p>23 SPOTS · 3D MODEL MAP</p>
+  <p class="attr" id="attrline"></p>
+</div>
+
+<div class="mapctl">
+  <button class="iconbtn" id="zin" title="放大">＋</button>
+  <button class="iconbtn" id="zout" title="縮小">－</button>
+  <button class="iconbtn" id="reset" title="回到全圖">⌂</button>
+  <button class="iconbtn" id="pitch" title="切換視角">◳</button>
+  <button class="iconbtn" id="spin" title="自動旋轉">⟳</button>
+  <button class="iconbtn" id="layerbtn" title="底圖圖層">◱</button>
+</div>
+
+<div class="layerpop hidden" id="layerpop">
+  <h5>底圖圖層</h5>
+  <div id="layeropts"></div>
+  <div class="keyrow" id="keyrow">
+    <label>Google Maps 金鑰（Google Cloud → Maps Static API）<br>貼上後 Google 圖層即可使用，僅存在本機瀏覽器。</label>
+    <input id="gkey" type="text" placeholder="AIza..." autocomplete="off" spellcheck="false">
+    <div class="acts">
+      <button class="pri" id="keysave">套用</button>
+      <button id="keyclear">清除</button>
+    </div>
+  </div>
+  <div class="loadbar" id="loadbar"><i></i></div>
+  <div class="attrib" id="attrib"></div>
+</div>
+
+<div class="legend">
+  <h5>圖釘層級</h5>
+  <div class="lg"><span class="bars"><i style="height:16px;background:#f7b733"></i></span><b style="color:#f7b733">經典必訪</b><span style="color:var(--text-faint);font-size:11px">A</span></div>
+  <div class="lg"><span class="bars"><i style="height:11px;background:#f2765b"></i><i style="height:11px;background:#f2765b"></i></span><b style="color:#f2765b">深度玩法</b><span style="color:var(--text-faint);font-size:11px">B</span></div>
+  <div class="lg"><span class="bars"><i style="height:6px;background:#45c4b0"></i></span><b style="color:#45c4b0">街區小品</b><span style="color:var(--text-faint);font-size:11px">C</span></div>
+  <div class="note">圖釘高度代表<b style="color:#cdd9e4">推薦層級</b>，非實際建築高度。拖曳平移、滾輪縮放、右鍵旋轉視角。</div>
+  <div class="scalebar"><i id="scalebar" style="width:70px"></i><span id="scaletext">— km</span></div>
+</div>
+
+<div class="tourbar">
+  <div class="grp" id="routechips"></div>
+  <div class="tsep"></div>
+  <div class="grp">
+    <button class="iconbtn" id="prev" title="上一站">◀|</button>
+    <button class="iconbtn play" id="play" title="播放自動導覽">▶</button>
+    <button class="iconbtn" id="next" title="下一站">|▶</button>
+    <button class="iconbtn" id="voice" title="語音朗讀">♪</button>
+  </div>
+  <div class="tsep"></div>
+  <div class="tlabel"><b id="tourpos">—</b> <span id="tourname">選擇路線開始導覽</span></div>
+</div>
+
+<aside class="panel" id="panel">
+  <div class="panelhead">
+    <div class="row">
+      <h2>景點導覽</h2>
+      <button class="iconbtn" id="closebtn" title="收起側欄">›</button>
+    </div>
+    <p class="hintline">點圖釘或清單檢視詳情；導覽進行中當前站會發光。</p>
+    <input class="search" id="search" type="search" placeholder="搜尋景點，例如：夜市、溫泉、101" autocomplete="off">
+  </div>
+  <div class="panelbody" id="panelbody"></div>
+</aside>
+<button class="handle" id="handle" title="展開／收起側欄">›</button>
+<div class="minipanel">
+  <button class="iconbtn" id="openbtn" title="展開側欄">☰</button>
+</div>
+
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   DATA (injected)
+   ============================================================ */
+const DATA = /*__DATA__*/{};
+
+/* ============================================================
+   geometry helpers
+   ============================================================ */
+const LAT0 = 25.062, LON0 = 121.552;
+const MX = 111320 * Math.cos(LAT0 * Math.PI / 180);
+const MY = 110540;
+function proj(lon, lat){ return { x:(lon - LON0) * MX, z:-(lat - LAT0) * MY }; }
+
+const TIER = {
+  A:{ name:"經典必訪", color:"#f7b733", glow:"rgba(247,183,51,", height:1150, radius:130 },
+  B:{ name:"深度玩法", color:"#f2765b", glow:"rgba(242,118,91,",  height:680,  radius:100 },
+  C:{ name:"街區小品", color:"#45c4b0", glow:"rgba(69,196,176,", height:380,  radius:72 }
+};
+
+const SPOTS = DATA.spots.map((s,i)=>{
+  const p = proj(s.lon, s.lat);
+  return Object.assign({}, s, { idx:i, wx:p.x, wz:p.z, t:TIER[s.tier] });
+});
+const BYKEY = {};
+SPOTS.forEach(s=>BYKEY[s.key]=s);
+
+/* ============================================================
+   camera
+   ============================================================ */
+const HOME = proj(121.530, 25.070);
+const cam = { tx:HOME.x, tz:HOME.z, dist:15000, yaw:0.0, pitch:0.88, targetDist:15000, targetPitch:0.88 };
+let spin = false, pitch3d = true;
+const FOV = 42 * Math.PI/180;
+
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d", { alpha:false });
+let W = 0, H = 0, DPR = 1, fpx = 800;
+let viewShift = 0;      // px offset so the map centers in the visible area
+let viewShiftTarget = 0;
+
+function resize(){
+  const r = canvas.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(320, Math.round(r.width)), h = Math.max(320, Math.round(r.height));
+  if(w === W && h === H && DPR === DPRlast) return;
+  W = w; H = h; DPRlast = DPR;
+  canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  fpx = (H/2) / Math.tan(FOV/2);
+  viewShiftTarget = panelOpen() ? -panelWidth()/2 : 0;
+}
+let DPRlast = 0;
+function isSheetLayout(){ return window.innerWidth <= 880; }
+function panelWidth(){
+  if(isSheetLayout()) return 0;
+  const p = document.getElementById("panel");
+  return document.body.classList.contains("collapsed") ? 0 : p.getBoundingClientRect().width;
+}
+function panelOpen(){ return !document.body.classList.contains("collapsed"); }
+
+function camBasis(){
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const ex = cam.tx + cam.dist*cp*sy;
+  const ey = cam.dist*sp;
+  const ez = cam.tz + cam.dist*cp*cy;
+  let fx = cam.tx-ex, fy = -ey, fz = cam.tz-ez;
+  const fl = Math.hypot(fx,fy,fz); fx/=fl; fy/=fl; fz/=fl;
+  let rx = -fz, ry = 0, rz = fx;
+  const rl = Math.hypot(rx,rz)||1; rx/=rl; rz/=rl;
+  const ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+  return {ex,ey,ez,fx,fy,fz,rx,ry,rz,ux,uy,uz, cy,sy,cp,sp};
+}
+function projectPoint(x,y,z,B){
+  const vx = x-B.ex, vy = y-B.ey, vz = z-B.ez;
+  const dR = vx*B.rx + vy*B.ry + vz*B.rz;
+  const dU = vx*B.ux + vy*B.uy + vz*B.uz;
+  const dF = vx*B.fx + vy*B.fy + vz*B.fz;
+  if(dF < 1) return null;
+  const cx = W/2 + viewShift;
+  const s = fpx/dF;
+  return { x: cx + dR*s, y: H/2 - dU*s, depth:dF, s:s };
+}
+function groundAt(sx,sy,B){
+  const cx = W/2 + viewShift;
+  const dxr = (sx-cx)/fpx, dyu = (H/2-sy)/fpx;
+  let dx = B.fx + B.rx*dxr + B.ux*dyu;
+  let dy = B.fy + B.ry*dxr + B.uy*dyu;
+  let dz = B.fz + B.rz*dxr + B.uz*dyu;
+  const l = Math.hypot(dx,dy,dz); dx/=l; dy/=l; dz/=l;
+  if(Math.abs(dy) < 1e-6) return null;
+  const t = -B.ey/dy;
+  if(t <= 0) return null;
+  return { x:B.ex + dx*t, z:B.ez + dz*t };
+}
+
+/* ============================================================
+   static geometry: slab, rivers, districts
+   ============================================================ */
+let SLAB = null;
+function buildSlab(){
+  let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
+  SPOTS.forEach(s=>{
+    minX=Math.min(minX,s.wx); maxX=Math.max(maxX,s.wx);
+    minZ=Math.min(minZ,s.wz); maxZ=Math.max(maxZ,s.wz);
+  });
+  const m = 4500;
+  minX-=m; maxX+=m; minZ-=m; maxZ+=m;
+  SLAB = { x0:minX, x1:maxX, z0:minZ, z1:maxZ, y:-380 };
+}
+buildSlab();
+
+const RIVERS = [
+  { name:"淡水河", w:520, pts:[[121.4050,25.0000],[121.4300,25.0090],[121.4520,25.0130],[121.4700,25.0240],[121.4810,25.0340],[121.4800,25.0480],[121.4750,25.0640],[121.4680,25.0820],[121.4620,25.0930],[121.4520,25.1120],[121.4460,25.1320],[121.4430,25.1470],[121.4390,25.1610],[121.4350,25.1750],[121.4330,25.1830]] },
+  { name:"基隆河", w:380, pts:[[121.4650,25.1330],[121.4850,25.1150],[121.5050,25.1030],[121.5250,25.0960],[121.5480,25.0900],[121.5700,25.0880],[121.5920,25.0910],[121.6100,25.0950]] },
+  { name:"景美溪", w:300, pts:[[121.4990,25.0020],[121.5080,25.0100],[121.5200,25.0135],[121.5400,25.0130],[121.5600,25.0090],[121.5730,25.0140],[121.5700,25.0240],[121.5500,25.0290]] },
+  { name:"新店溪", w:280, pts:[[121.5330,24.9880],[121.5230,24.9950],[121.5090,25.0000],[121.4990,25.0020]] }
+];
+RIVERS.forEach(r=>{ r.p = r.pts.map(([lo,la])=>proj(lo,la)); r.mid = r.p[Math.floor(r.p.length/2)]; });
+
+const DISTRICTS = [
+  { name:"士林區", lon:121.5255, lat:25.0930 },
+  { name:"北投區", lon:121.4930, lat:25.1330 },
+  { name:"中山區", lon:121.5330, lat:25.0520 },
+  { name:"中正區", lon:121.5185, lat:25.0440 },
+  { name:"大同區", lon:121.5080, lat:25.0640 },
+  { name:"萬華區", lon:121.4995, lat:25.0250 },
+  { name:"信義區", lon:121.5650, lat:25.0290 },
+  { name:"大安區", lon:121.5470, lat:25.0420 },
+  { name:"松山區", lon:121.5520, lat:25.0590 },
+  { name:"內湖區", lon:121.5690, lat:25.0720 },
+  { name:"南港區", lon:121.5900, lat:25.0830 },
+  { name:"文山區", lon:121.5300, lat:25.0050 },
+  { name:"新北市", lon:121.4400, lat:25.2050 }
+];
+
+/* ============================================================
+   state
+   ============================================================ */
+let selected = null;         // spot key
+let active = null;           // tour current spot key
+let routeId = DATA.routes[0].id;
+let playing = false, voiceOn = false;
+let tourTimer = null, tourStart = 0, TOUR_MS = 11000;
+let fly = null;              // camera flight
+let hoverKey = null;
+let labelBoxes = [];
+let occupied = [];
+let routeLine = [];
+let toastTimer = null;
+
+function route(){ return DATA.routes.find(r=>r.id===routeId); }
+
+/* ============================================================
+   drawing helpers
+   ============================================================ */
+function rgba(hex, a){
+  const h = hex.replace("#","");
+  const n = parseInt(h,16);
+  return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+}
+function quad(ctx, a,b,c,d, fill){
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+}
+function poly3(points, B, fill, lw, stroke){
+  const ps = points.map(p=>projectPoint(p[0],p[1],p[2],B)).filter(Boolean);
+  if(ps.length < 2) return;
+  ctx.beginPath(); ctx.moveTo(ps[0].x, ps[0].y);
+  for(let i=1;i<ps.length;i++) ctx.lineTo(ps[i].x, ps[i].y);
+  if(fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if(stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw||1; ctx.stroke(); }
+}
+function groundLine(points, B, color, width, alpha){
+  const ps = points.map(p=>projectPoint(p[0], 0, p[1], B)).filter(Boolean);
+  if(ps.length < 2) return;
+  ctx.save(); ctx.globalAlpha = alpha===undefined?1:alpha;
+  ctx.beginPath(); ctx.moveTo(ps[0].x, ps[0].y);
+  for(let i=1;i<ps.length;i++) ctx.lineTo(ps[i].x, ps[i].y);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap="round"; ctx.lineJoin="round";
+  ctx.stroke(); ctx.restore();
+}
+function groundText(text, wx, wz, B, size, color, alpha, align){
+  const p = projectPoint(wx, 0, wz, B);
+  if(!p) return;
+  const q = projectPoint(wx+900, 0, wz, B);
+  if(!q) return;
+  const ang = Math.atan2(q.y-p.y, q.x-p.x);
+  const fade = Math.max(.25, Math.min(1, 16000/p.depth));
+  ctx.save();
+  ctx.globalAlpha = (alpha===undefined?1:alpha)*fade;
+  ctx.translate(p.x, p.y); ctx.rotate(ang);
+  ctx.scale(1, 0.42);
+  ctx.font = "600 "+size+"px "+FONT;
+  ctx.textAlign = align||"center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
+/* ============================================================
+   main render
+   ============================================================ */
+const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
+const FONT_SERIF = '"Noto Serif TC","Songti TC","PMing LiU",serif';
+
+/* ============================================================
+   base map layers
+   ============================================================ */
+const LAYERS = {
+  model: {label:"微縮模型", sub:"自繪 3D 底圖（離線可用）", sw:"linear-gradient(135deg,#0e2438,#1d5273)", attr:"自繪 3D 圖層"},
+  street:{label:"街道圖（Esri）", sub:"免金鑰街道底圖", sw:"linear-gradient(135deg,#f4f1e8,#d6cfbe)", attr:"© Esri、HERE、TomTom"},
+  esri:  {label:"衛星影像（Esri）", sub:"免金鑰衛星底圖", sw:"linear-gradient(135deg,#33492e,#8a7b52)", attr:"© Esri、Maxar、Earthstar Geographics"},
+  groad: {label:"Google 街道圖", sub:"Google Maps 街景圖（需金鑰）", sw:"linear-gradient(135deg,#efe9d8,#c2c6ac)", attr:"© Google", needKey:true},
+  gsat:  {label:"Google 衛星圖", sub:"Google Maps 衛星影像（需金鑰）", sw:"linear-gradient(135deg,#2f4a2c,#7d7a4a)", attr:"© Google", needKey:true}
+};
+let baseLayer = localStorage.getItem("taipeiBaseLayer") || "model";
+if(!LAYERS[baseLayer]) baseLayer = "model";
+let googleKey = localStorage.getItem("taipeiGoogleKey") || "";
+let baseTex = null;          // {img,w,h,lonW,lonE,latN,latS,attr}
+let baseBuilding = false;
+
+function lonToTileX(lon,z){ return (lon+180)/360*Math.pow(2,z); }
+function latToTileY(lat,z){ const s=Math.sin(lat*Math.PI/180); return (0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*Math.pow(2,z); }
+function tileXToLon(x,z){ return x/Math.pow(2,z)*360-180; }
+function tileYToLat(y,z){ const n=Math.PI-2*Math.PI*y/Math.pow(2,z); return 180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n))); }
+function regionBox(){
+  return {
+    lonW: LON0 + SLAB.x0/MX, lonE: LON0 + SLAB.x1/MX,
+    latN: LAT0 - SLAB.z0/MY, latS: LAT0 - SLAB.z1/MY
+  };
+}
+function pickZoom(box, px){
+  let best = 4;
+  for(let z=4; z<=19; z++){
+    const sx = (lonToTileX(box.lonE,z)-lonToTileX(box.lonW,z))*256;
+    const sy = (latToTileY(box.latS,z)-latToTileY(box.latN,z))*256;
+    if(sx<=px && sy<=px) best = z;
+  }
+  return best;
+}
+const TILE_SRC = {
+  street:(z,x,y)=>"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/"+z+"/"+y+"/"+x,
+  esri: (z,x,y)=>"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+z+"/"+y+"/"+x
+};
+function loadImage(url, cors){
+  return new Promise((res,rej)=>{
+    const im = new Image();
+    if(cors) im.crossOrigin = "anonymous";
+    im.onload = ()=>res(im);
+    im.onerror = ()=>rej(new Error("image failed: "+url));
+    im.src = url;
+  });
+}
+async function stitchTiles(kind, box, zoom){
+  const src = TILE_SRC[kind];
+  const tx0 = Math.floor(lonToTileX(box.lonW,zoom)), tx1 = Math.ceil(lonToTileX(box.lonE,zoom));
+  const ty0 = Math.floor(latToTileY(box.latN,zoom)), ty1 = Math.ceil(latToTileY(box.latS,zoom));
+  const w = (tx1-tx0)*256, h = (ty1-ty0)*256;
+  const cv = document.createElement("canvas"); cv.width=w; cv.height=h;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#0b1d2e"; g.fillRect(0,0,w,h);
+  const jobs = [];
+  for(let x=tx0;x<tx1;x++) for(let y=ty0;y<ty1;y++) jobs.push([x,y]);
+  let ok = 0, fail = 0;
+  for(let i=0;i<jobs.length;i+=8){
+    await Promise.all(jobs.slice(i,i+8).map(([x,y])=>
+      loadImage(src(zoom,x,y)).then(im=>{ g.drawImage(im,(x-tx0)*256,(y-ty0)*256); ok++; }).catch(()=>{fail++;})
+    ));
+    setLoadProgress(ok/jobs.length);
+  }
+  return {
+    img: cv, w:w, h:h, failRatio: fail/Math.max(1,jobs.length),
+    lonW: tileXToLon(tx0,zoom), lonE: tileXToLon(tx1,zoom),
+    latN: tileYToLat(ty0,zoom), latS: tileYToLat(ty1,zoom),
+    attr: LAYERS[kind].attr
+  };
+}
+async function fetchGoogle(mapType){
+  const box = regionBox();
+  const cLat = (box.latN+box.latS)/2, cLon = (box.lonW+box.lonE)/2;
+  const maptype = mapType === "gsat" ? "satellite" : "roadmap";
+  // size = coverage in map pixels at the chosen zoom; scale only raises resolution
+  const attempts = [[2048,1],[640,2],[640,1]];
+  let lastErr = null;
+  for(const [size,scale] of attempts){
+    const z = pickZoom(box, size);
+    const url = "https://maps.googleapis.com/maps/api/staticmap?center="+cLat.toFixed(6)+","+cLon.toFixed(6)+
+      "&zoom="+z+"&size="+size+"x"+size+"&scale="+scale+"&maptype="+maptype+
+      "&language=zh-TW&key="+encodeURIComponent(googleKey);
+    try{
+      setLoadProgress(0.2);
+      // loaded as a plain image: no CORS requirement (canvas may be tainted, which is harmless here)
+      const im = await loadImage(url, false);
+      setLoadProgress(0.85);
+      const half = size/2;                       // coverage measured in map pixels at zoom z
+      const cx = lonToTileX(cLon,z)*256, cy = latToTileY(cLat,z)*256;
+      return {
+        img: im, w: im.naturalWidth||size*scale, h: im.naturalHeight||size*scale,
+        lonW: tileXToLon((cx-half)/256,z), lonE: tileXToLon((cx+half)/256,z),
+        latN: tileYToLat((cy-half)/256,z), latS: tileYToLat((cy+half)/256,z),
+        attr: LAYERS[mapType==="gsat"?"gsat":"groad"].attr
+      };
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("Google 地圖載入失敗");
+}
+function setLoadProgress(p){
+  const bar = document.getElementById("loadbar");
+  if(!bar) return;
+  bar.classList.toggle("show", p<1);
+  bar.firstElementChild.style.width = Math.round(p*100)+"%";
+}
+async function setBaseLayer(k, silent){
+  const L = LAYERS[k];
+  if(L.needKey && !googleKey){
+    document.getElementById("keyrow").classList.add("show");
+    document.getElementById("layerpop").classList.remove("hidden");
+    if(!silent) toast("Google 圖層需要金鑰：貼上後即套用");
+    return;
+  }
+  baseLayer = k;
+  localStorage.setItem("taipeiBaseLayer", k);
+  buildLayerOpts();
+  if(k === "model"){ baseTex = null; setLoadProgress(1); return; }
+  if(baseBuilding) return;
+  baseBuilding = true;
+  setLoadProgress(0.05);
+  try{
+    if(k === "groad" || k === "gsat"){
+      baseTex = await fetchGoogle(k);
+    }else{
+      const zoom = pickZoom(regionBox(), 1600);
+      baseTex = await stitchTiles(k, regionBox(), zoom);
+      if(baseTex.failRatio > 0.25){ toast("部分底圖瓦片無法載入，已保留可用的部分"); }
+    }
+    buildLayerOpts();
+    if(!silent) toast("底圖已切換：" + LAYERS[k].label);
+  }catch(e){
+    baseTex = null;
+    baseLayer = "model";
+    localStorage.setItem("taipeiBaseLayer", "model");
+    buildLayerOpts();
+    toast("底圖載入失敗，已回到微縮模型");
+  }finally{
+    baseBuilding = false;
+    setLoadProgress(1);
+  }
+}
+function buildLayerOpts(){
+  const wrap = document.getElementById("layeropts");
+  if(!wrap) return;
+  wrap.innerHTML = Object.keys(LAYERS).map(k=>{
+    const L = LAYERS[k];
+    return '<div class="lopt'+(k===baseLayer?" on":"")+'" data-l="'+k+'">'+
+      '<span class="sw" style="background:'+L.sw+'"></span>'+
+      '<span class="tx"><b>'+L.label+'</b><span>'+L.sub+'</span></span></div>';
+  }).join("");
+  wrap.querySelectorAll(".lopt").forEach(el=>{
+    el.addEventListener("click", ()=> setBaseLayer(el.getAttribute("data-l")));
+  });
+  document.getElementById("keyrow").classList.toggle("show", !!LAYERS[baseLayer].needKey || !!googleKey);
+  document.getElementById("attrib").textContent = baseTex ? ("目前底圖：" + baseTex.attr) : "";
+  const al = document.getElementById("attrline");
+  if(al) al.textContent = baseTex ? ("底圖來源：" + baseTex.attr) : "";
+  const lb = document.getElementById("layerbtn");
+  if(lb) lb.classList.toggle("on", baseLayer !== "model");
+}
+
+function horizonY(B){
+  if(!B.uy) return 0;
+  const dyu = -B.fy/B.uy;
+  return H/2 - fpx*dyu;
+}
+function drawTriTex(img, P, U){
+  const p1=P[0], p2=P[1], p3=P[2], u1=U[0], u2=U[1], u3=U[2];
+  const den = (u1.u-u3.u)*(u2.v-u3.v) - (u2.u-u3.u)*(u1.v-u3.v);
+  if(!den || !isFinite(den)) return;
+  const a = ((p1[0]-p3[0])*(u2.v-u3.v) - (p2[0]-p3[0])*(u1.v-u3.v))/den;
+  const b = ((p1[1]-p3[1])*(u2.v-u3.v) - (p2[1]-p3[1])*(u1.v-u3.v))/den;
+  const c = ((u1.u-u3.u)*(p2[0]-p3[0]) - (u2.u-u3.u)*(p1[0]-p3[0]))/den;
+  const d = ((u1.u-u3.u)*(p2[1]-p3[1]) - (u2.u-u3.u)*(p1[1]-p3[1]))/den;
+  const e = p3[0] - a*u3.u - c*u3.v;
+  const f = p3[1] - b*u3.u - d*u3.v;
+  if(!isFinite(a)||!isFinite(b)||!isFinite(c)||!isFinite(d)||!isFinite(e)||!isFinite(f)) return;
+  const su0 = Math.max(0, Math.floor(Math.min(u1.u,u2.u,u3.u))-1);
+  const sv0 = Math.max(0, Math.floor(Math.min(u1.v,u2.v,u3.v))-1);
+  const su1 = Math.min(img.w, Math.ceil(Math.max(u1.u,u2.u,u3.u))+1);
+  const sv1 = Math.min(img.h, Math.ceil(Math.max(u1.v,u2.v,u3.v))+1);
+  const sw = su1-su0, sh = sv1-sv0;
+  if(sw<=0 || sh<=0) return;
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]); ctx.lineTo(p3[0],p3[1]); ctx.closePath();
+  ctx.clip();
+  ctx.setTransform(a*DPR, b*DPR, c*DPR, d*DPR, e*DPR, f*DPR);
+  ctx.drawImage(img.img, su0, sv0, sw, sh, su0, sv0, sw, sh);
+  ctx.restore();
+}
+function drawBaseTexture(B){
+  if(!baseTex) return;
+  const tex = baseTex;
+  const xW = (tex.lonW-LON0)*MX, xE = (tex.lonE-LON0)*MX;
+  const zN = -(tex.latN-LAT0)*MY, zS = -(tex.latS-LAT0)*MY;
+  const T = [[SLAB.x0,0,SLAB.z0],[SLAB.x1,0,SLAB.z0],[SLAB.x1,0,SLAB.z1],[SLAB.x0,0,SLAB.z1]];
+  const Tp = T.map(p=>projectPoint(p[0],p[1],p[2],B));
+  if(Tp.some(p=>!p)) return;
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(Tp[0].x,Tp[0].y);
+  for(let i=1;i<4;i++) ctx.lineTo(Tp[i].x,Tp[i].y);
+  ctx.closePath(); ctx.clip();
+  // work only inside the visible screen area
+  const sx0 = Math.max(0, Math.min(Tp[0].x,Tp[1].x,Tp[2].x,Tp[3].x));
+  const sx1 = Math.min(W, Math.max(Tp[0].x,Tp[1].x,Tp[2].x,Tp[3].x));
+  const sy0 = Math.max(0, Math.max(Math.min(Tp[0].y,Tp[1].y,Tp[2].y,Tp[3].y), horizonY(B)));
+  const sy1 = Math.min(H, Math.max(Tp[0].y,Tp[1].y,Tp[2].y,Tp[3].y));
+  if(sx1<=sx0 || sy1<=sy0){ ctx.restore(); return; }
+  const COLS = 10, ROWS = 18;
+  const uv = p => ({u:(p.x-xW)/(xE-xW)*tex.w, v:(p.z-zN)/(zS-zN)*tex.h});
+  for(let r=0;r<ROWS;r++){
+    const ya = sy0 + (sy1-sy0)*r/ROWS;
+    const yb = sy0 + (sy1-sy0)*(r+1)/ROWS;
+    for(let c=0;c<COLS;c++){
+      const xa = sx0 + (sx1-sx0)*c/COLS;
+      const xb = sx0 + (sx1-sx0)*(c+1)/COLS;
+      const g00 = groundAt(xa,ya,B), g10 = groundAt(xb,ya,B);
+      const g11 = groundAt(xb,yb,B), g01 = groundAt(xa,yb,B);
+      if(!g00 || !g10 || !g11 || !g01) continue;
+      const u00 = uv(g00), u10 = uv(g10), u11 = uv(g11), u01 = uv(g01);
+      drawTriTex(tex, [[xa,ya],[xb,ya],[xa,yb]], [u00,u10,u01]);
+      drawTriTex(tex, [[xb,ya],[xb,yb],[xa,yb]], [u10,u11,u01]);
+    }
+  }
+  ctx.restore();
+}
+
+function render(t){
+  const B = camBasis();
+  drawSky();
+  drawSlab(B);
+  if(baseTex){
+    drawBaseTexture(B);
+    ctx.save(); ctx.globalAlpha = .18; drawGrid(B); ctx.restore();
+  }else{
+    drawGrid(B);
+    drawRivers(B);
+  }
+  drawDistricts(B, baseTex ? .6 : 1);
+  drawRouteLine(B, t);
+  drawSpots(B, t);
+  drawNorth(B);
+  drawScale();
+}
+
+function drawSky(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#06101d");
+  g.addColorStop(.42,"#0b2036");
+  g.addColorStop(.72,"#123149");
+  g.addColorStop(1,"#0a1c2d");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  const rg = ctx.createRadialGradient(W*0.42, H*0.30, 10, W*0.42, H*0.30, Math.max(W,H)*0.72);
+  rg.addColorStop(0,"rgba(88,160,210,.20)");
+  rg.addColorStop(.55,"rgba(60,120,175,.07)");
+  rg.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
+}
+
+function drawSlab(B){
+  const { x0,x1,z0,z1,y } = SLAB;
+  const T = [[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]];
+  const D = T.map(p=>projectPoint(p[0], y, p[2], B)).filter(Boolean);
+  const Tp = T.map(p=>projectPoint(p[0], 0, p[2], B)).filter(Boolean);
+  if(D.length<4 || Tp.length<4) return;
+  // side walls
+  const walls = [[0,1],[1,2],[2,3],[3,0]];
+  for(const [a,b] of walls){
+    const pa = Tp[a], pb = Tp[b], da = D[a], db = D[b];
+    if(!pa||!pb||!da||!db) continue;
+    const grad = ctx.createLinearGradient(pa.x, pa.y, da.x, da.y);
+    grad.addColorStop(0,"#173247"); grad.addColorStop(1,"#081725");
+    quad(ctx, pa, pb, db, da, grad);
+  }
+  // top face
+  const g = ctx.createLinearGradient(Tp[0].x, Tp[0].y, Tp[2].x, Tp[2].y);
+  g.addColorStop(0,"#102639"); g.addColorStop(.55,"#0d2135"); g.addColorStop(1,"#0b1d2e");
+  quad(ctx, Tp[0], Tp[1], Tp[2], Tp[3], g);
+  // rim
+  ctx.beginPath(); ctx.moveTo(Tp[0].x,Tp[0].y);
+  for(let i=1;i<4;i++) ctx.lineTo(Tp[i].x,Tp[i].y);
+  ctx.closePath(); ctx.strokeStyle="rgba(255,207,92,.34)"; ctx.lineWidth=1.4; ctx.stroke();
+}
+
+function drawGrid(B){
+  const { x0,x1,z0,z1 } = SLAB;
+  const step = 2000;
+  ctx.save();
+  for(let x=Math.ceil(x0/step)*step; x<=x1; x+=step) groundLine([[x,z0],[x,z1]], B, "rgba(120,175,215,.085)", 1);
+  for(let z=Math.ceil(z0/step)*step; z<=z1; z+=step) groundLine([[x0,z],[x1,z]], B, "rgba(120,175,215,.085)", 1);
+  ctx.restore();
+}
+
+function drawRivers(B){
+  RIVERS.forEach(r=>{
+    const pts = r.p;
+    // soft bank
+    groundLine(pts, B, "rgba(70,150,190,.16)", r.w*0.0022, 1);
+    groundLine(pts, B, "rgba(90,185,225,.42)", Math.max(1.6, r.w*0.0012), 1);
+    groundLine(pts, B, "rgba(180,235,255,.30)", Math.max(.8, r.w*0.0005), 1);
+  });
+  // river name labels
+  RIVERS.forEach(r=>{
+    if(!r.mid) return;
+    const p = projectPoint(r.mid.x, 0, r.mid.z, B);
+    if(!p) return;
+    ctx.save();
+    ctx.font="italic 500 11px "+FONT_SERIF;
+    ctx.fillStyle="rgba(150,215,240,.55)";
+    ctx.textAlign="center";
+    ctx.translate(p.x,p.y); ctx.rotate(-0.18); ctx.scale(1,0.5);
+    ctx.fillText(r.name,0,0);
+    ctx.restore();
+  });
+}
+
+function drawDistricts(B, mul){
+  DISTRICTS.forEach(d=>{
+    const p = proj(d.lon, d.lat);
+    groundText(d.name, p.x, p.z, B, 13, "rgba(178,214,240,"+(0.62*(mul||1))+")", .95);
+  });
+}
+
+function drawRouteLine(B, t){
+  const r = route();
+  if(!r || !r.steps.length) return;
+  const pts = r.steps.map(k=>BYKEY[k]).filter(Boolean).map(s=>[s.wx, s.wz]);
+  if(pts.length<2) return;
+  groundLine(pts, B, "rgba(255,207,92,.13)", 6, 1);
+  ctx.save();
+  ctx.setLineDash([14, 12]);
+  ctx.lineDashOffset = -(t/26)%26;
+  groundLine(pts, B, "rgba(255,214,120,.55)", 1.8, 1);
+  ctx.restore();
+}
+
+function drawSpots(B, t){
+  const list = SPOTS.slice().sort((a,b)=>{
+    const pa = projectPoint(a.wx, 0, a.wz, B), pb = projectPoint(b.wx, 0, b.wz, B);
+    return (pb?pb.depth:1e9) - (pa?pa.depth:1e9);
+  });
+  occupied = [];
+  list.forEach(s=>{
+    const isActive = active===s.key;
+    const isSel = selected===s.key;
+    drawMarker(s, B, t, isActive, isSel);
+  });
+  // labels on top: ordinary ones first, active station last
+  list.forEach(s=>{ if(active!==s.key) drawLabel(s, B, false); });
+  list.forEach(s=>{ if(active===s.key) drawLabel(s, B, true); });
+}
+
+function drawMarker(s, B, t, isActive, isSel){
+  const h = s.t.height * (isActive?1.16:1) * (isSel?1.06:1);
+  const hw = s.t.radius * 1.05;
+  const base = [[s.wx-hw,0,s.wz-hw],[s.wx+hw,0,s.wz-hw],[s.wx+hw,0,s.wz+hw],[s.wx-hw,0,s.wz+hw]];
+  const top  = base.map(p=>[p[0],h,p[2]]);
+  const Bp = base.map(p=>projectPoint(p[0],p[1],p[2],B));
+  const Tp = top.map(p=>projectPoint(p[0],p[1],p[2],B));
+  if(Bp.some(p=>!p)) return;
+
+  // ground shadow / glow pool
+  const gp = projectPoint(s.wx, 0, s.wz, B);
+  if(baseTex){
+    // dark contact shadow so pins stay readable over bright imagery
+    const sr = Math.max(6, s.t.radius*1.9*gp.s);
+    const sg2 = ctx.createRadialGradient(gp.x, gp.y, 0, gp.x, gp.y, sr);
+    sg2.addColorStop(0,"rgba(2,10,18,.55)");
+    sg2.addColorStop(.6,"rgba(2,10,18,.28)");
+    sg2.addColorStop(1,"rgba(2,10,18,0)");
+    ctx.save();
+    ctx.fillStyle = sg2;
+    ctx.beginPath(); ctx.ellipse(gp.x, gp.y, sr, sr*0.5, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  const glowA = isActive ? 0.42 + 0.16*Math.sin(t/320) : (isSel?0.22:0.10);
+  const gr = Math.max(8, (s.t.radius*3.1)*gp.s);
+  const gg = ctx.createRadialGradient(gp.x, gp.y, 0, gp.x, gp.y, gr);
+  gg.addColorStop(0, s.t.glow+glowA+")");
+  gg.addColorStop(.45, s.t.glow+(glowA*0.42)+")");
+  gg.addColorStop(1, s.t.glow+"0)");
+  ctx.save(); ctx.globalCompositeOperation="lighter";
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.ellipse(gp.x, gp.y, gr, gr*0.55, 0, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // walls
+  const faces = [[0,1],[1,2],[2,3],[3,0]];
+  for(const [a,b] of faces){
+    const q = [Bp[a],Bp[b],Tp[b],Tp[a]];
+    if(q.some(p=>!p)) continue;
+    const shade = (a===0||a===2)?0.52:0.34;
+    const lit = isActive?0.30:0;
+    ctx.beginPath(); ctx.moveTo(q[0].x,q[0].y); ctx.lineTo(q[1].x,q[1].y); ctx.lineTo(q[2].x,q[2].y); ctx.lineTo(q[3].x,q[3].y); ctx.closePath();
+    const grd = ctx.createLinearGradient(q[0].x,q[0].y,q[2].x,q[2].y);
+    grd.addColorStop(0, rgba(s.t.color, shade+lit));
+    grd.addColorStop(1, rgba(s.t.color, Math.max(.1, shade*0.42)+lit*0.6));
+    ctx.fillStyle = grd; ctx.fill();
+  }
+  // top
+  const tp = Tp;
+  if(tp.every(Boolean)){
+    ctx.beginPath(); ctx.moveTo(tp[0].x,tp[0].y);
+    for(let i=1;i<4;i++) ctx.lineTo(tp[i].x,tp[i].y);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(tp[0].x,tp[0].y,tp[2].x,tp[2].y);
+    g.addColorStop(0, rgba(s.t.color, isActive?.95:.82));
+    g.addColorStop(1, rgba(s.t.color, isActive?.68:.5));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = isActive?"rgba(255,250,230,.95)":"rgba(255,255,255,.28)";
+    ctx.lineWidth = isActive?1.8:1; ctx.stroke();
+  }
+  // cap sphere
+  const capR = s.t.radius * (isActive?1.22:1);
+  const cp = projectPoint(s.wx, h, s.wz, B);
+  if(cp){
+    const r = Math.max(3, capR*cp.s);
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    const hal = isActive? (0.5+0.28*Math.sin(t/300)) : 0.16;
+    const hg = ctx.createRadialGradient(cp.x,cp.y,r*0.2,cp.x,cp.y,r*(isActive?3.4:2.1));
+    hg.addColorStop(0, s.t.glow+hal+")");
+    hg.addColorStop(.4, s.t.glow+(hal*0.35)+")");
+    hg.addColorStop(1, s.t.glow+"0)");
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cp.x,cp.y,r*(isActive?3.4:2.1),0,Math.PI*2); ctx.fill();
+    ctx.restore();
+    // solid head
+    const sg = ctx.createRadialGradient(cp.x-r*0.35, cp.y-r*0.4, r*0.1, cp.x, cp.y, r);
+    sg.addColorStop(0, isActive?"#fffdf4":rgba(s.t.color,1));
+    sg.addColorStop(.55, s.t.color);
+    sg.addColorStop(1, rgba(s.t.color,.55));
+    ctx.beginPath(); ctx.arc(cp.x,cp.y,r,0,Math.PI*2); ctx.fillStyle=sg; ctx.fill();
+    if(isActive){
+      ctx.beginPath(); ctx.arc(cp.x,cp.y,r*1.85,0,Math.PI*2);
+      ctx.strokeStyle="rgba(255,236,170,"+(0.55+0.35*Math.sin(t/300))+")";
+      ctx.lineWidth=1.6; ctx.stroke();
+    }
+    s._cap = { x:cp.x, y:cp.y, r:r };
+    occupied.push({ x:Math.min(cp.x,gp.x)-r, y:Math.min(cp.y,gp.y), w:2*r, h:Math.abs(gp.y-cp.y)+r*1.6 });
+  } else {
+    s._cap = null;
+  }
+  // beam of light for active
+  if(isActive && cp){
+    const base2 = projectPoint(s.wx, 0, s.wz, B);
+    const beamH = 760 + 200*Math.sin(t/420);
+    const bw = Math.max(3, 105*cp.s);
+    ctx.save(); ctx.globalCompositeOperation="lighter";
+    // wide soft shaft
+    const g1 = ctx.createLinearGradient(cp.x, cp.y, cp.x, cp.y-beamH);
+    g1.addColorStop(0,"rgba(255,225,150,.13)");
+    g1.addColorStop(1,"rgba(255,225,150,0)");
+    ctx.fillStyle=g1;
+    ctx.beginPath();
+    ctx.moveTo(cp.x-bw, cp.y); ctx.lineTo(cp.x+bw, cp.y);
+    ctx.lineTo(cp.x+bw*0.35, cp.y-beamH); ctx.lineTo(cp.x-bw*0.35, cp.y-beamH);
+    ctx.closePath(); ctx.fill();
+    // narrow core
+    const g2 = ctx.createLinearGradient(cp.x, cp.y, cp.x, cp.y-beamH*0.8);
+    g2.addColorStop(0,"rgba(255,240,200,.20)");
+    g2.addColorStop(1,"rgba(255,240,200,0)");
+    ctx.fillStyle=g2;
+    ctx.beginPath();
+    ctx.moveTo(cp.x-bw*0.3, cp.y); ctx.lineTo(cp.x+bw*0.3, cp.y);
+    ctx.lineTo(cp.x+bw*0.12, cp.y-beamH*0.8); ctx.lineTo(cp.x-bw*0.12, cp.y-beamH*0.8);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawLabel(s, B, isActive){
+  const cap = s._cap;
+  if(!cap) return;
+  const showFull = isActive || s.key===hoverKey || cam.dist < 7000;
+  const label = showFull ? s.label : (s.short || s.label.split("・")[0]);
+  ctx.font = (isActive?"700 ":"600 ")+(isActive?14:12.5)+"px "+FONT;
+  const tw = ctx.measureText(label).width;
+  const w = tw + 20, h = isActive?24:21;
+  let box = null;
+  if(isActive){
+    box = {x:cap.x-w/2, y:cap.y-cap.r-h-10, w:w, h:h};
+  }else{
+    const tries = [
+      {x:cap.x-w/2, y:cap.y-cap.r-h-8},
+      {x:cap.x-w/2, y:cap.y+cap.r+7},
+      {x:cap.x+cap.r+7, y:cap.y-h/2},
+      {x:cap.x-cap.r-w-7, y:cap.y-h/2}
+    ];
+    for(const p of tries){
+      const r = {x:p.x, y:p.y, w:w, h:h};
+      const hit = occupied.some(o=>!(r.x+r.w<o.x||r.x>o.x+o.w||r.y+r.h<o.y||r.y>o.y+o.h));
+      if(!hit){ box = r; break; }
+    }
+    // never hide a label: fall back to the first slot with reduced opacity (avoids pop-in/out while flying)
+    if(!box){ box = {x:tries[0].x, y:tries[0].y, w:w, h:h, dim:true}; }
+  }
+  occupied.push(box);
+  const bx = box.x, by = box.y;
+  if(bx+w<0||bx>W||by+h<0||by>H) return;
+  ctx.save();
+  ctx.globalAlpha = isActive?1:(box.dim?0.5:(showFull?.94:.8));
+  roundRect(ctx, bx, by, w, h, 7);
+  ctx.fillStyle = isActive? "rgba(255,207,92,.95)" : "rgba(7,20,33,.84)";
+  ctx.fill();
+  if(!isActive){ ctx.strokeStyle="rgba(160,200,230,.22)"; ctx.lineWidth=1; ctx.stroke(); }
+  ctx.fillStyle = isActive? "#10202e" : "#d9e6f1";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(label, bx+w/2, by+h/2+0.5);
+  ctx.restore();
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+
+function drawNorth(B){
+  const cx = W - (panelOpen()? panelWidth()+64 : 64), cy = 250;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-cam.yaw);
+  ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(7,10); ctx.lineTo(0,4); ctx.lineTo(-7,10); ctx.closePath();
+  ctx.fillStyle="rgba(255,207,92,.85)"; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle="rgba(220,235,246,.72)"; ctx.font="600 11px "+FONT;
+  ctx.textAlign="center"; ctx.fillText("N", cx, cy+26);
+  ctx.restore();
+}
+
+function drawScale(){
+  const el = document.getElementById("scalebar"), tx = document.getElementById("scaletext");
+  if(!el) return;
+  const pxPerKm = fpx / (cam.dist) * 1000;
+  let km = 1, w = pxPerKm*km;
+  if(w<28){km=2;w=pxPerKm*km;} if(w>150){km=0.5;w=pxPerKm*km;}
+  const wpx = Math.round(w);
+  if(el._w !== wpx){ el._w = wpx; el.style.width = wpx+"px"; }
+  if(el._t !== km){ el._t = km; tx.textContent = km+" km"; }
+}
+
+/* ============================================================
+   interaction
+   ============================================================ */
+let drag = null;
+canvas.addEventListener("pointerdown", e=>{
+  canvas.setPointerCapture(e.pointerId);
+  const B = camBasis();
+  const g = groundAt(e.offsetX, e.offsetY, B);
+  drag = { x:e.clientX, y:e.clientY, g:g, rotate:(e.button===2||e.shiftKey||e.ctrlKey), moved:false };
+  canvas.classList.add("dragging");
+});
+canvas.addEventListener("pointermove", e=>{
+  const B = camBasis();
+  if(drag){
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if(Math.abs(dx)+Math.abs(dy) > 3) drag.moved = true;
+    if(drag.rotate){
+      cam.yaw -= dx*0.006;
+      cam.pitch = Math.max(0.22, Math.min(1.45, cam.pitch + dy*0.004));
+      cam.targetPitch = cam.pitch;
+    }else{
+      const wpp = cam.dist / fpx;
+      const rx = B.rx, rz = B.rz;
+      const gx = B.fx, gz = B.fz;
+      const gl = Math.hypot(gx,gz)||1;
+      cam.tx -= dx*wpp*rx;
+      cam.tz -= dx*wpp*rz;
+      cam.tx += dy*wpp*(gx/gl);
+      cam.tz += dy*wpp*(gz/gl);
+    }
+    drag.x = e.clientX; drag.y = e.clientY;
+    hideTip();
+    return;
+  }
+  // hover
+  const hit = pick(e.offsetX, e.offsetY);
+  if(hit !== hoverKey){
+    hoverKey = hit;
+    if(hit){ showTip(hit, e.offsetX, e.offsetY); } else hideTip();
+  }else if(hit){ showTip(hit, e.offsetX, e.offsetY); }
+});
+function endDrag(e){
+  if(drag && !drag.moved && !drag.rotate){
+    const hit = pick(e.offsetX, e.offsetY);
+    if(hit){ select(hit, true); }
+    else {
+      // click on empty ground: deselect
+      select(null);
+    }
+  }
+  drag = null; canvas.classList.remove("dragging");
+}
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", ()=>{ drag=null; canvas.classList.remove("dragging"); });
+canvas.addEventListener("pointerleave", ()=>{ hoverKey=null; hideTip(); });
+canvas.addEventListener("contextmenu", e=>e.preventDefault());
+canvas.addEventListener("wheel", e=>{
+  e.preventDefault();
+  const k = Math.exp(e.deltaY*0.0014);
+  cam.dist = Math.max(1200, Math.min(36000, cam.dist*k));
+  cam.targetDist = cam.dist;
+}, {passive:false});
+
+function pick(x,y){
+  let best=null, bd=1e9;
+  SPOTS.forEach(s=>{
+    const cap = s._cap; if(!cap) return;
+    const dx = x-cap.x, dy = y-cap.y;
+    const d = Math.hypot(dx,dy);
+    const rr = Math.max(14, cap.r*1.15);
+    if(d < rr && d < bd){ bd=d; best=s.key; }
+  });
+  return best;
+}
+
+const tipEl = document.getElementById("tip");
+function showTip(key, x, y){
+  const s = BYKEY[key]; if(!s) return;
+  tipEl.innerHTML = "<b>"+s.label+"</b><small>"+s.city+" · "+s.t.name+"</small>";
+  tipEl.style.left = x+"px"; tipEl.style.top = y+"px";
+  tipEl.classList.add("show");
+}
+function hideTip(){ tipEl.classList.remove("show"); }
+
+/* ============================================================
+   selection & panel
+   ============================================================ */
+function select(key, flyTo){
+  selected = key;
+  renderPanel();
+  if(key && flyTo){
+    const s = BYKEY[key];
+    flyToSpot(s, Math.min(cam.dist, 6400));
+  }
+  if(key){ active = key; }
+}
+function renderPanel(){
+  const body = document.getElementById("panelbody");
+  const q = (document.getElementById("search").value||"").trim().toLowerCase();
+  let html = "";
+  if(selected){
+    const s = BYKEY[selected];
+    const idx = SPOTS.indexOf(s)+1;
+    html += '<div class="card">'+
+      '<div class="ph">'+
+        (s.photo && s.photo.data ? '<img src="'+s.photo.data+'" alt="'+s.label+'">' : '<div style="display:grid;place-items:center;height:100%;color:#5f7a90;font-size:12px">照片暫缺</div>')+
+        '<div class="badge"><b>'+s.tier+'</b> · '+s.t.name+' · NO.'+String(idx).padStart(2,"0")+'</div>'+
+      '</div>'+
+      (s.photo && s.photo.credit ? '<div class="cap">照片：'+s.photo.credit+'</div>' : '')+
+      '<div class="in">'+
+        '<h3>'+s.label+'</h3>'+
+        '<p class="tag">'+s.city+'<span class="sep">|</span>'+s.tagline+'</p>'+
+        '<div class="sect"><h4>主要看點</h4><ul>'+s.highlights.map(h=>'<li>'+h+'</li>').join("")+'</ul></div>'+
+        '<div class="sect"><h4>遊玩 tips</h4><ul>'+s.tips.map(h=>'<li class="tip">'+h+'</li>').join("")+'</ul></div>'+
+        '<div class="facts">'+
+          '<div class="fact"><span>地址</span><div>'+s.address+'</div></div>'+
+          '<div class="fact"><span>交通</span><div>'+s.transit+'</div></div>'+
+          '<div class="fact"><span>建議停留</span><div>'+s.duration+'</div></div>'+
+          '<div class="fact"><span>花費</span><div>'+s.cost+'</div></div>'+
+          '<div class="fact"><span>最佳時段</span><div>'+s.besttime+'</div></div>'+
+          '<div class="fact"><span>地圖</span><div><a class="gmlink" title="'+s.lat.toFixed(5)+", "+s.lon.toFixed(5)+'" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+s.lat+','+s.lon+'">在 Google 地圖開啟</a><span class="gmlinksep">·</span><a class="gmlink" title="'+s.lat.toFixed(5)+", "+s.lon.toFixed(5)+'" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lon+'">導航到此</a></div></div>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  } else {
+    html += '<div class="empty"><b>點一個圖釘開始</b>'+
+      '地圖上的 23 個微縮圖釘依推薦層級分三色三高。<br>'+
+      '左鍵拖曳平移、滾輪縮放、右鍵拖曳旋轉視角。<br>'+
+      '用底部路線導覽，可以逐站自動飛航並解說。'+
+      '</div>';
+  }
+  html += '<div class="listhead"><span>全部景點 ('+SPOTS.length+')</span><span>'+(q?('搜尋：'+q):'依層級分色')+'</span></div>';
+  const filtered = SPOTS.filter(s=>{
+    if(!q) return true;
+    const hay = (s.label+s.city+s.tagline+s.highlights.join("")+s.tips.join("")+s.key).toLowerCase();
+    return hay.indexOf(q)>=0;
+  });
+  filtered.forEach(s=>{
+    const idx = SPOTS.indexOf(s)+1;
+    html += '<div class="spotrow'+(s.key===selected?" on":"")+'" data-k="'+s.key+'">'+
+      '<div class="num" style="background:'+s.t.color+'">'+String(idx).padStart(2,"0")+'</div>'+
+      '<div class="nm"><b>'+s.label+'</b><span>'+s.city+' · '+s.tagline+'</span></div>'+
+      '<div class="dot" style="background:'+s.t.color+'"></div>'+
+    '</div>';
+  });
+  body.innerHTML = html;
+  body.querySelectorAll(".spotrow").forEach(r=>{
+    r.addEventListener("click", ()=>{ select(r.getAttribute("data-k"), true); });
+  });
+}
+
+/* ============================================================
+   camera flight
+   ============================================================ */
+function flyToSpot(s, dist){
+  if(!s) return;
+  fly = { t0:performance.now(), dur:1250,
+    from:{tx:cam.tx, tz:cam.tz, dist:cam.dist, pitch:cam.pitch},
+    to:{tx:s.wx, tz:s.wz, dist:dist||4200, pitch:cam.pitch} };
+}
+function stepFly(now){
+  if(!fly) return;
+  const k = Math.min(1, (now-fly.t0)/fly.dur);
+  const e = k<0.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2;
+  cam.tx = fly.from.tx + (fly.to.tx-fly.from.tx)*e;
+  cam.tz = fly.from.tz + (fly.to.tz-fly.from.tz)*e;
+  cam.dist = fly.from.dist + (fly.to.dist-fly.from.dist)*e;
+  cam.pitch = fly.from.pitch + (fly.to.pitch-fly.from.pitch)*e;
+  if(k>=1) fly = null;
+}
+
+/* ============================================================
+   tour
+   ============================================================ */
+function buildRouteChips(){
+  const wrap = document.getElementById("routechips");
+  wrap.innerHTML = DATA.routes.map(r=>'<button class="rchip'+(r.id===routeId?" on":"")+'" data-r="'+r.id+'">'+r.name+'</button>').join("");
+  wrap.querySelectorAll(".rchip").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      routeId = b.getAttribute("data-r");
+      buildRouteChips();
+      stopTour();
+      const r = route();
+      if(r.steps.length){
+        active = r.steps[0];
+        select(r.steps[0], true);
+        updateTourPos();
+      }
+      toast("路線："+r.name+"｜共 "+r.steps.length+" 站");
+    });
+  });
+}
+function routeIndex(){
+  const r = route(); return r ? r.steps.indexOf(active) : -1;
+}
+function updateTourPos(){
+  const r = route();
+  if(!r) return;
+  const i = routeIndex();
+  document.getElementById("tourpos").textContent = (i>=0? (i+1)+"/"+r.steps.length : "—");
+  const s = i>=0? BYKEY[r.steps[i]] : null;
+  document.getElementById("tourname").textContent = s? s.label : "選擇路線開始導覽";
+}
+function goStep(delta, flyCam){
+  const r = route(); if(!r||!r.steps.length) return;
+  let i = routeIndex();
+  if(i<0) i = 0;
+  else i = (i + delta + r.steps.length) % r.steps.length;
+  const key = r.steps[i];
+  active = key;
+  select(key, !!flyCam);
+  updateTourPos();
+  tourStart = performance.now();
+  speak();
+}
+function startTour(){
+  if(playing) return;
+  playing = true;
+  document.getElementById("play").textContent = "❚❚";
+  if(routeIndex()<0) goStep(0, true);
+  else goStep(0, true);
+  scheduleTour();
+  toast("自動導覽開始｜"+route().name);
+}
+function stopTour(){
+  playing = false;
+  document.getElementById("play").textContent = "▶";
+  if(tourTimer) cancelAnimationFrame(tourTimer);
+  tourTimer = null;
+  if("speechSynthesis" in window && voiceOn) speechSynthesis.cancel();
+}
+function scheduleTour(){
+  if(tourTimer) cancelAnimationFrame(tourTimer);
+  tourTimer = requestAnimationFrame(function tick(now){
+    if(!playing) return;
+    if(now - tourStart >= TOUR_MS){ goStep(1, true); }
+    tourTimer = requestAnimationFrame(tick);
+  });
+}
+function speak(){
+  if(!voiceOn || !("speechSynthesis" in window)) return;
+  try{
+    speechSynthesis.cancel();
+    const r = route(); const i = routeIndex();
+    if(i<0) return;
+    const s = BYKEY[r.steps[i]];
+    const txt = "第"+(i+1)+"站，"+s.label+"。"+s.tagline+" 主要看點："+s.highlights.slice(0,2).join("。")+" 小提醒："+s.tips[0];
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = "zh-TW"; u.rate = 1.02; u.pitch = 1;
+    const v = speechSynthesis.getVoices().find(x=>/zh[-_]?TW/i.test(x.lang)) || speechSynthesis.getVoices().find(x=>/^zh/i.test(x.lang));
+    if(v) u.voice = v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ============================================================
+   UI wiring
+   ============================================================ */
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+document.getElementById("search").addEventListener("input", renderPanel);
+document.getElementById("play").addEventListener("click", ()=>{ playing? stopTour(): startTour(); });
+document.getElementById("prev").addEventListener("click", ()=>{ goStep(-1, true); });
+document.getElementById("next").addEventListener("click", ()=>{ goStep(1, true); });
+document.getElementById("voice").addEventListener("click", e=>{
+  voiceOn = !voiceOn;
+  e.currentTarget.classList.toggle("on", voiceOn);
+  if(voiceOn){ speak(); toast("語音朗讀開啟（zh-TW）"); }
+  else{ if("speechSynthesis" in window) speechSynthesis.cancel(); toast("語音朗讀關閉"); }
+});
+document.getElementById("zin").addEventListener("click", ()=>{ cam.dist=Math.max(1200,cam.dist*0.75); });
+document.getElementById("zout").addEventListener("click", ()=>{ cam.dist=Math.min(36000,cam.dist*1.33); });
+document.getElementById("reset").addEventListener("click", ()=>{ home(); });
+document.getElementById("pitch").addEventListener("click", e=>{
+  pitch3d = !pitch3d;
+  cam.targetPitch = pitch3d?0.92:0.20;
+  e.currentTarget.classList.toggle("on", !pitch3d);
+  toast(pitch3d?"3D 視角":"平面視角");
+});
+document.getElementById("spin").addEventListener("click", e=>{
+  spin = !spin; e.currentTarget.classList.toggle("on", spin);
+  toast(spin?"自動旋轉開啟":"自動旋轉關閉");
+});
+document.getElementById("layerbtn").addEventListener("click", ()=>{
+  const pop = document.getElementById("layerpop");
+  pop.classList.toggle("hidden");
+  document.getElementById("layerbtn").classList.toggle("on", !pop.classList.contains("hidden") || baseLayer!=="model");
+});
+document.getElementById("gkey").value = googleKey;
+document.getElementById("keysave").addEventListener("click", ()=>{
+  const v = (document.getElementById("gkey").value||"").trim();
+  googleKey = v;
+  if(v) localStorage.setItem("taipeiGoogleKey", v); else localStorage.removeItem("taipeiGoogleKey");
+  buildLayerOpts();
+  if(v && (baseLayer==="groad" || baseLayer==="gsat")){ setBaseLayer(baseLayer, true); }
+  else if(v){ toast("金鑰已儲存，選擇 Google 圖層即可套用"); }
+  else { toast("已清除金鑰"); }
+});
+document.getElementById("keyclear").addEventListener("click", ()=>{
+  googleKey = ""; localStorage.removeItem("taipeiGoogleKey");
+  document.getElementById("gkey").value = "";
+  buildLayerOpts();
+  toast("已清除金鑰");
+});
+function togglePanel(open){
+  const isCollapsed = document.body.classList.contains("collapsed");
+  const willOpen = (open===undefined) ? isCollapsed : !!open;
+  document.body.classList.toggle("collapsed", !willOpen);
+  document.getElementById("handle").textContent = willOpen ? "›" : "‹";
+  document.getElementById("openbtn").style.display = willOpen ? "none" : "";
+}
+document.getElementById("handle").addEventListener("click", ()=>togglePanel());
+document.getElementById("closebtn").addEventListener("click", ()=>togglePanel(false));
+document.getElementById("openbtn").addEventListener("click", ()=>togglePanel(true));
+window.addEventListener("keydown", e=>{
+  if(e.key==="Escape"){ togglePanel(false); }
+  if(e.key==="ArrowRight"){ goStep(1,true); }
+  if(e.key==="ArrowLeft"){ goStep(-1,true); }
+  if(e.key===" "){ e.preventDefault(); playing? stopTour():startTour(); }
+});
+function home(){
+  let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
+  SPOTS.forEach(s=>{ minX=Math.min(minX,s.wx); maxX=Math.max(maxX,s.wx); minZ=Math.min(minZ,s.wz); maxZ=Math.max(maxZ,s.wz); });
+  const cx=(minX+maxX)/2, cz=(minZ+maxZ)/2;
+  const span = Math.max(maxX-minX, maxZ-minZ);
+  const dist = Math.max(12000, Math.min(40000, span*1.38));
+  fly = { t0:performance.now(), dur:1300,
+    from:{tx:cam.tx,tz:cam.tz,dist:cam.dist,pitch:cam.pitch},
+    to:{tx:cx, tz:cz, dist:dist, pitch:cam.pitch} };
+}
+
+/* ============================================================
+   loop
+   ============================================================ */
+let lastT = 0;
+function loop(now){
+  resize();
+  // panel offset animation
+  const target = panelOpen()? -panelWidth()/2 : 0;
+  if(Math.abs(viewShift-target) > 0.5) viewShift += (target-viewShift)*0.18;
+  else viewShift = target;
+  if(spin) cam.yaw += 0.0016;
+  // pitch easing
+  cam.pitch += (cam.targetPitch - cam.pitch)*0.12;
+  stepFly(now);
+  render(now);
+  requestAnimationFrame(loop);
+}
+buildRouteChips();
+renderPanel();
+updateTourPos();
+buildLayerOpts();
+resize();
+requestAnimationFrame(loop);
+window.addEventListener("resize", ()=>{ resize(); });
+// restore the saved base layer (async, texture loads in background)
+if(baseLayer && baseLayer !== "model"){ setBaseLayer(baseLayer, true); }
+</script>
+</body>
+</html>

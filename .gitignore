@@ -1,0 +1,11 @@
+# 候選照片與接觸表（體積大，不進版本庫；底圖與景點照片已內嵌於 index.html）
+photos/
+sheets/
+data/_check.js
+data/coord_check.json
+data/refs_coords.json
+# 本機建置產物（內容等同 index.html）
+台北3D旅行地圖.html
+preview-*.png
+__pycache__/
+*.pyc
