@@ -297,8 +297,8 @@ body.collapsed .layerpop{right:16px}
 @media (max-width:639px){
   :root{--panel-w:100vw;--navh:58px}
   html,body{height:100%;overscroll-behavior:none}
-  body{height:100dvh}
-  #stage{position:fixed;inset:0;height:100dvh}
+  body{height:100vh;height:100dvh}
+  #stage{position:fixed;inset:0;height:100vh;height:100dvh}
   .panel,.tourbar,.legend,.handle,.minipanel{display:none!important}
   .brand{left:14px;top:calc(10px + env(safe-area-inset-top))}
   .brand h1{font-size:19px}
@@ -321,6 +321,7 @@ body.collapsed .layerpop{right:16px}
     display:flex;flex-direction:column;
     position:fixed;left:0;right:0;z-index:10;
     bottom:calc(var(--navh) + env(safe-area-inset-bottom));
+    height:calc(92vh - var(--navh) - env(safe-area-inset-bottom));
     height:calc(92dvh - var(--navh) - env(safe-area-inset-bottom));
     background:var(--panel);
     backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
@@ -1995,6 +1996,8 @@ document.getElementById("closebtn").addEventListener("click", ()=>togglePanel(fa
 document.getElementById("openbtn").addEventListener("click", ()=>togglePanel(true));
 window.addEventListener("keydown", e=>{
   if(e.key==="Escape"){ if(isCompact()) setSheetMode("peek"); else togglePanel(false); }
+  const tag = (e.target && e.target.tagName || "").toLowerCase();
+  if(tag==="input" || tag==="textarea" || (e.target && e.target.isContentEditable)) return;  // 輸入中不打斷
   if(e.key==="ArrowRight"){ goStep(1,true); }
   if(e.key==="ArrowLeft"){ goStep(-1,true); }
   if(e.key===" "){ e.preventDefault(); playing? stopTour():startTour(); }
@@ -2046,6 +2049,15 @@ function applyLayout(){
    loop
    ============================================================ */
 let lastT = 0;
+// PWA 捷徑：?route=classic / creative / north 直接開啟指定路線
+let routeParam = null;
+(function(){
+  const m = location.search.match(/[?&]route=([^&#]+)/);
+  if(m){
+    const id = decodeURIComponent(m[1]);
+    if(DATA.routes.some(r=>r.id===id)){ routeId = id; routeParam = id; }
+  }
+})();
 function loop(now){
   resize();
   // 桌機：側欄造成的水平位移；行動：底部抽屜造成的垂直位移
@@ -2069,6 +2081,15 @@ resize();
 applyLayout();
 setSheetTab("spots", false);
 { const f = fitDistance(); cam.tx = f.cx; cam.tz = f.cz; cam.dist = cam.targetDist = f.dist; }
+if(routeParam){
+  const r = route();
+  if(r && r.steps.length){
+    active = r.steps[0];
+    select(r.steps[0], true);
+    updateTourPos();
+    toast("路線："+r.name+"｜共 "+r.steps.length+" 站");
+  }
+}
 requestAnimationFrame(loop);
 window.addEventListener("resize", ()=>{ resize(); applyLayout(); });
 window.addEventListener("orientationchange", ()=>{ setTimeout(()=>{ resize(); applyLayout(); }, 220); });

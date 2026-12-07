@@ -19,7 +19,7 @@
   ],
   "shortcuts": [
     { "name": "經典首訪路線", "url": "./?route=classic" },
-    { "name": "文青散步路線", "url": "./?route=art" },
-    { "name": "北投山行路線", "url": "./?route=beitou" }
+    { "name": "文青散步路線", "url": "./?route=creative" },
+    { "name": "北投山行路線", "url": "./?route=north" }
   ]
 }
