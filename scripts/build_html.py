@@ -78,6 +78,24 @@ def credit_of(c):
     return " ｜ ".join(bits) + (' ｜ <a href="' + url + '" target="_blank" rel="noopener">Wikimedia Commons 原始檔</a>' if url else "")
 
 
+PWA_HEAD = """<meta name="theme-color" content="#071320">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="台北散步地圖">"""
+
+PWA_JS = """if(location.protocol.indexOf('http')===0){
+  var mfl=document.createElement('link');
+  mfl.rel='manifest'; mfl.href='manifest.webmanifest';
+  document.head.appendChild(mfl);
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    });
+  }
+}"""
+
+
 def main():
     raw = json.load(open(os.path.join(DATA, "spots_raw.json"), encoding="utf-8"))
     spots = []
@@ -127,10 +145,11 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(html)
     print("wrote", OUT, "%.2f MB" % (os.path.getsize(OUT) / 1048576))
-    # keep the GitHub Pages entry point (index.html) in sync with the desktop deliverable
+    # 線上版（GitHub Pages）另加 PWA：manifest 與 Service Worker 註冊
+    online = html.replace("<!--__PWA_HEAD__-->", PWA_HEAD).replace("/*__PWA_JS__*/", PWA_JS)
     idx = os.path.join(BASE, "index.html")
     with open(idx, "w", encoding="utf-8", newline="\n") as f:
-        f.write(html)
+        f.write(online)
     print("wrote", idx, "%.2f MB" % (os.path.getsize(idx) / 1048576))
 
 

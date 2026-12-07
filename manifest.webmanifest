@@ -1,0 +1,25 @@
+{
+  "name": "台北 3D 旅行地圖｜23 處景點微縮導覽",
+  "short_name": "台北散步地圖",
+  "description": "23 處台北景點的 3D 微縮導覽：真實照片、分層圖釘與三條自動導覽路線，可離線瀏覽。",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "/taipei-travel-map/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071320",
+  "theme_color": "#071320",
+  "categories": ["travel", "navigation", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "經典首訪路線", "url": "./?route=classic" },
+    { "name": "文青散步路線", "url": "./?route=art" },
+    { "name": "北投山行路線", "url": "./?route=beitou" }
+  ]
+}

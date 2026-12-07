@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>台北 3D 旅行地圖｜23 處景點微縮導覽</title>
+<!--__PWA_HEAD__-->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2237'/%3E%3Cpath d='M32 12c-7.7 0-14 6.1-14 13.6 0 9.8 12.2 24.6 12.7 25.1.4.4 1.2.4 1.6 0C32.8 50.2 46 35.4 46 25.6 46 18.1 39.7 12 32 12z' fill='%23f7b733'/%3E%3Ccircle cx='32' cy='25.5' r='5.4' fill='%230b2237'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -56,13 +57,14 @@ body{
 
 /* ---------- tour bar ---------- */
 .tourbar{
-  position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:7;
+  position:fixed;left:calc((100vw - var(--panel-w))/2);bottom:20px;transform:translateX(-50%);z-index:7;
   display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
   padding:9px 12px;border-radius:16px;
   background:rgba(8,20,34,.86);border:1px solid var(--line);
   box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  max-width:min(760px,calc(100vw - 40px));
+  max-width:min(760px, calc(100vw - var(--panel-w) - 40px));
 }
+body.collapsed .tourbar{left:50%;max-width:min(760px, calc(100vw - 40px))}
 .tourbar .grp{display:flex;align-items:center;gap:6px}
 .rchip{
   font-size:12.5px;padding:6px 11px;border-radius:9px;cursor:pointer;white-space:nowrap;
@@ -274,20 +276,135 @@ body.collapsed .layerpop{right:16px}
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
-@media (max-width:880px){
-  :root{--panel-w:100vw}
-  .panel{width:100vw;top:auto;height:62vh;border-left:none;border-top:1px solid var(--line);border-radius:18px 18px 0 0}
-  body.collapsed .panel{transform:translateY(calc(100% - 44px))}
-  body:not(.collapsed) .handle{display:none}
-  body.collapsed .handle{right:14px;top:auto;bottom:10px;transform:none;width:auto;height:auto;padding:6px 10px;border-radius:10px;background:rgba(9,22,38,.92)}
+/* ============================================================
+   底部抽屜 + 底部導覽列（compact 模式）
+   設計參考 Material 3 bottom sheet / navigation bar 與 iOS HIG
+   ============================================================ */
+.scrim{
+  position:fixed;inset:0;z-index:9;background:rgba(4,10,18,.55);
+  opacity:0;pointer-events:none;transition:opacity .28s ease;
+}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{display:none}
+.mobilenav{display:none}
+
+@media (max-width:1023px) and (min-width:640px){
+  :root{--panel-w:330px}
+  .brand h1{font-size:23px}
+  .legend{bottom:100px}
+}
+
+@media (max-width:639px){
+  :root{--panel-w:100vw;--navh:58px}
+  html,body{height:100%;overscroll-behavior:none}
+  body{height:100dvh}
+  #stage{position:fixed;inset:0;height:100dvh}
+  .panel,.tourbar,.legend,.handle,.minipanel{display:none!important}
+  .brand{left:14px;top:calc(10px + env(safe-area-inset-top))}
+  .brand h1{font-size:19px}
+  .brand p{font-size:10px;letter-spacing:.16em}
+  .brand .attr{font-size:9.5px;max-width:210px}
+  .mapctl{
+    right:10px;top:calc(52px + env(safe-area-inset-top));
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .mapctl .iconbtn{width:42px;height:42px;border-radius:13px;font-size:16px}
+  .mapctl #layerbtn{display:none}   /* 行動版改由底部導覽列的「圖層」切換 */
+  .layerpop{
+    right:10px;top:calc(106px + env(safe-area-inset-top));
+    width:calc(100vw - 20px);max-width:none;
+  }
+  .toast{top:calc(10px + env(safe-area-inset-top));max-width:calc(100vw - 32px);text-align:center}
+
+  /* --- bottom sheet --- */
+  .sheet{
+    display:flex;flex-direction:column;
+    position:fixed;left:0;right:0;z-index:10;
+    bottom:calc(var(--navh) + env(safe-area-inset-bottom));
+    height:calc(92dvh - var(--navh) - env(safe-area-inset-bottom));
+    background:var(--panel);
+    backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+    border-top:1px solid var(--line);border-radius:22px 22px 0 0;
+    box-shadow:0 -20px 52px rgba(0,0,0,.6);
+    transform:translate3d(0,var(--sheet-y,0px),0);
+    transition:transform .34s cubic-bezier(.22,.9,.24,1);
+  }
+  .sheet.dragging{transition:none}
+  .grabber{
+    flex:0 0 auto;padding:9px 0 3px;display:grid;place-items:center;
+    touch-action:none;cursor:grab;
+  }
+  .grabber:active{cursor:grabbing}
+  .grabber i{display:block;width:40px;height:4px;border-radius:2px;background:rgba(205,224,244,.34)}
+  .sheettabs{
+    flex:0 0 auto;display:flex;gap:6px;padding:2px 12px 8px;
+  }
+  .stab{
+    flex:1 1 0;min-width:60px;height:36px;border-radius:11px;
+    border:1px solid var(--line);background:rgba(255,255,255,.04);
+    color:var(--text-dim);font-size:13px;font-family:var(--sans);cursor:pointer;
+  }
+  .stab.on{background:rgba(255,207,92,.14);border-color:rgba(255,207,92,.45);color:var(--gold);font-weight:600}
+  .sheetbody{flex:1 1 auto;position:relative;overflow:hidden}
+  .pane{
+    position:absolute;inset:0;display:none;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    padding:2px 14px 20px;
+  }
+  .pane.on{display:block}
+  .pane h4.ptitle{
+    margin:6px 0 10px;font-family:var(--serif);font-size:15px;letter-spacing:.04em;color:var(--text);
+  }
+  .pane .search{margin:0 0 10px}
+  .pane .lopt{padding:10px 10px;font-size:13.5px}
+  .pane .keyrow .acts button{padding:9px 8px;font-size:13px}
+  .pane .keyrow input{padding:10px 11px}
+  .mrow{display:flex;align-items:center;gap:8px;margin:12px 0 4px}
+  .mrow .iconbtn{width:44px;height:44px;border-radius:13px;font-size:16px}
+  .mrow .tinfo{flex:1;min-width:0}
+  .mrow .tinfo b{display:block;font-size:13px;color:var(--gold);font-family:var(--mono);letter-spacing:.08em}
+  .mrow .tinfo span{display:block;font-size:13.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pane .card{margin-top:6px}
+  .pane .spotrow{padding:10px 8px}
+  .pane .empty{font-size:12.5px;line-height:1.75}
+
+  /* --- bottom navigation bar --- */
+  .mobilenav{
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:12;
+    height:calc(var(--navh) + env(safe-area-inset-bottom));
+    padding-bottom:env(safe-area-inset-bottom);
+    background:rgba(6,16,28,.94);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border-top:1px solid var(--line);
+  }
+  .mnav{
+    flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:none;background:none;color:var(--text-faint);
+    font-size:10.5px;font-family:var(--sans);cursor:pointer;min-height:48px;
+  }
+  .mnav span{font-size:18px;line-height:1}
+  .mnav.on{color:var(--gold)}
+  .mnav.on span{text-shadow:0 0 14px rgba(255,207,92,.45)}
+}
+
+/* 視窗高度很短（手機橫向、筆電短螢幕）：精簡周邊介面 */
+@media (max-height:520px){
   .legend{display:none}
-  .brand h1{font-size:20px}
-  .tourbar{bottom:calc(62vh + 8px);padding:7px 9px;gap:7px}
-  body.collapsed .tourbar{bottom:52px}
-  .mapctl{right:12px;top:60px}
-  .layerpop{right:12px;top:104px;width:calc(100vw - 24px);max-width:300px}
-  body.collapsed .layerpop{right:12px}
-  .minipanel{right:12px;bottom:52px}
+  .tourbar{bottom:8px;padding:6px 10px;gap:7px;max-width:min(700px, calc(100vw - var(--panel-w) - 24px))}
+  body.collapsed .tourbar{max-width:min(700px, calc(100vw - 24px))}
+  .brand p{display:none}
+  .brand h1{font-size:19px}
+  .panelhead{padding:10px 14px 6px}
+  .panelhead .hintline{display:none}
+  .mapctl{top:12px}
+}
+
+/* 觸控裝置放大點擊目標（iOS HIG 44pt / Material 48dp） */
+@media (pointer:coarse){
+  .iconbtn{width:44px;height:44px;border-radius:13px}
+  .rchip{min-height:40px;padding:9px 13px}
+  .lopt{padding:11px 10px}
+  .spotrow{padding:11px 10px}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms!important;transition-duration:.001ms!important}
@@ -304,12 +421,12 @@ body.collapsed .layerpop{right:16px}
 </div>
 
 <div class="mapctl">
-  <button class="iconbtn" id="zin" title="放大">＋</button>
-  <button class="iconbtn" id="zout" title="縮小">－</button>
-  <button class="iconbtn" id="reset" title="回到全圖">⌂</button>
-  <button class="iconbtn" id="pitch" title="切換視角">◳</button>
-  <button class="iconbtn" id="spin" title="自動旋轉">⟳</button>
-  <button class="iconbtn" id="layerbtn" title="底圖圖層">◱</button>
+  <button class="iconbtn" id="zin" title="放大" aria-label="放大">＋</button>
+  <button class="iconbtn" id="zout" title="縮小" aria-label="縮小">－</button>
+  <button class="iconbtn" id="reset" title="回到全圖" aria-label="回到全圖">⌂</button>
+  <button class="iconbtn" id="pitch" title="切換視角" aria-label="切換視角">◳</button>
+  <button class="iconbtn" id="spin" title="自動旋轉" aria-label="自動旋轉">⟳</button>
+  <button class="iconbtn" id="layerbtn" title="底圖圖層" aria-label="底圖圖層">◱</button>
 </div>
 
 <div class="layerpop hidden" id="layerpop">
@@ -360,10 +477,64 @@ body.collapsed .layerpop{right:16px}
   </div>
   <div class="panelbody" id="panelbody"></div>
 </aside>
-<button class="handle" id="handle" title="展開／收起側欄">›</button>
+<button class="handle" id="handle" title="展開／收起側欄" aria-label="展開或收起側欄">›</button>
 <div class="minipanel">
-  <button class="iconbtn" id="openbtn" title="展開側欄">☰</button>
+  <button class="iconbtn" id="openbtn" title="展開側欄" aria-label="展開側欄">☰</button>
 </div>
+
+<!-- compact 模式：底部抽屜 + 底部導覽列 -->
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" aria-label="景點面板">
+  <div class="grabber" id="grabber" role="button" tabindex="0" aria-label="展開或收合面板"><i></i></div>
+  <div class="sheettabs" role="tablist" aria-label="面板分頁">
+    <button class="stab on" role="tab" aria-selected="true" data-tab="spots">景點</button>
+    <button class="stab" role="tab" aria-selected="false" data-tab="layers">圖層</button>
+    <button class="stab" role="tab" aria-selected="false" data-tab="routes">路線</button>
+    <button class="stab" role="tab" aria-selected="false" data-tab="tour">導覽</button>
+  </div>
+  <div class="sheetbody">
+    <div class="pane on" id="pane-spots" role="tabpanel">
+      <input class="search" id="msearch" type="search" placeholder="搜尋景點，例如：夜市、溫泉、101" autocomplete="off">
+      <div id="mspots"></div>
+    </div>
+    <div class="pane" id="pane-layers" role="tabpanel">
+      <h4 class="ptitle">底圖圖層</h4>
+      <div id="mlayeropts"></div>
+      <div class="keyrow" id="mkeyrow">
+        <label for="mgkey">Google Maps 金鑰（Google Cloud → Maps Static API）<br>貼上後 Google 圖層即可使用，僅存在本機瀏覽器。</label>
+        <input id="mgkey" type="text" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        <div class="acts">
+          <button class="pri" id="mkeysave">套用</button>
+          <button id="mkeyclear">清除</button>
+        </div>
+      </div>
+      <div class="loadbar" id="mloadbar"><i></i></div>
+      <div class="attrib" id="mattrib"></div>
+    </div>
+    <div class="pane" id="pane-routes" role="tabpanel">
+      <h4 class="ptitle">導覽路線</h4>
+      <div id="mroutechips"></div>
+      <p class="hintline" id="mroutedesc"></p>
+    </div>
+    <div class="pane" id="pane-tour" role="tabpanel">
+      <h4 class="ptitle">自動導覽</h4>
+      <div class="mrow">
+        <button class="iconbtn" id="mprev" aria-label="上一站">◀|</button>
+        <button class="iconbtn play" id="mplay" aria-label="播放自動導覽">▶</button>
+        <button class="iconbtn" id="mnext" aria-label="下一站">|▶</button>
+        <button class="iconbtn" id="mvoice" aria-label="語音朗讀">♪</button>
+        <div class="tinfo"><b id="mtourpos">—</b><span id="mtourname">選擇路線開始導覽</span></div>
+      </div>
+      <div id="mtourcard"></div>
+    </div>
+  </div>
+</section>
+<nav class="mobilenav" id="mobilenav" aria-label="主要功能">
+  <button class="mnav on" data-tab="spots"><span>◎</span>景點</button>
+  <button class="mnav" data-tab="layers"><span>◱</span>圖層</button>
+  <button class="mnav" data-tab="routes"><span>⟶</span>路線</button>
+  <button class="mnav" data-tab="tour"><span>▶</span>導覽</button>
+</nav>
 
 <div class="tip" id="tip"></div>
 <div class="toast" id="toast"></div>
@@ -408,6 +579,8 @@ const ctx = canvas.getContext("2d", { alpha:false });
 let W = 0, H = 0, DPR = 1, fpx = 800;
 let viewShift = 0;      // px offset so the map centers in the visible area
 let viewShiftTarget = 0;
+let viewShiftY = 0;     // vertical offset (compact mode: bottom sheet covers part of the map)
+let viewShiftYTarget = 0;
 
 function resize(){
   const r = canvas.getBoundingClientRect();
@@ -421,9 +594,10 @@ function resize(){
   viewShiftTarget = panelOpen() ? -panelWidth()/2 : 0;
 }
 let DPRlast = 0;
-function isSheetLayout(){ return window.innerWidth <= 880; }
+function isCompact(){ return window.innerWidth < 640; }
+function isSheetLayout(){ return isCompact(); }
 function panelWidth(){
-  if(isSheetLayout()) return 0;
+  if(isCompact()) return 0;
   const p = document.getElementById("panel");
   return document.body.classList.contains("collapsed") ? 0 : p.getBoundingClientRect().width;
 }
@@ -450,11 +624,11 @@ function projectPoint(x,y,z,B){
   if(dF < 1) return null;
   const cx = W/2 + viewShift;
   const s = fpx/dF;
-  return { x: cx + dR*s, y: H/2 - dU*s, depth:dF, s:s };
+  return { x: cx + dR*s, y: H/2 - dU*s + viewShiftY, depth:dF, s:s };
 }
 function groundAt(sx,sy,B){
   const cx = W/2 + viewShift;
-  const dxr = (sx-cx)/fpx, dyu = (H/2-sy)/fpx;
+  const dxr = (sx-cx)/fpx, dyu = (H/2 + viewShiftY - sy)/fpx;
   let dx = B.fx + B.rx*dxr + B.ux*dyu;
   let dy = B.fy + B.ry*dxr + B.uy*dyu;
   let dz = B.fz + B.rz*dxr + B.uz*dyu;
@@ -677,10 +851,12 @@ async function fetchGoogle(mapType){
   throw lastErr || new Error("Google 地圖載入失敗");
 }
 function setLoadProgress(p){
-  const bar = document.getElementById("loadbar");
-  if(!bar) return;
-  bar.classList.toggle("show", p<1);
-  bar.firstElementChild.style.width = Math.round(p*100)+"%";
+  ["loadbar","mloadbar"].forEach(id=>{
+    const bar = document.getElementById(id);
+    if(!bar) return;
+    bar.classList.toggle("show", p<1);
+    bar.firstElementChild.style.width = Math.round(p*100)+"%";
+  });
 }
 // 瓦片以網格對齊，比地圖板範圍多出約 2 公里；裁切到地圖板邊界，
 // 避免影像溢出面板、與自繪 3D 邊框不一致。
@@ -742,20 +918,33 @@ async function setBaseLayer(k, silent){
     setLoadProgress(1);
   }
 }
-function buildLayerOpts(){
-  const wrap = document.getElementById("layeropts");
-  if(!wrap) return;
-  wrap.innerHTML = Object.keys(LAYERS).map(k=>{
+function layerOptsHTML(){
+  return Object.keys(LAYERS).map(k=>{
     const L = LAYERS[k];
     return '<div class="lopt'+(k===baseLayer?" on":"")+'" data-l="'+k+'">'+
       '<span class="sw" style="background:'+L.sw+'"></span>'+
       '<span class="tx"><b>'+L.label+'</b><span>'+L.sub+'</span></span></div>';
   }).join("");
+}
+function fillLayerOpts(wrap){
+  if(!wrap) return;
+  wrap.innerHTML = layerOptsHTML();
   wrap.querySelectorAll(".lopt").forEach(el=>{
     el.addEventListener("click", ()=> setBaseLayer(el.getAttribute("data-l")));
   });
-  document.getElementById("keyrow").classList.toggle("show", !!LAYERS[baseLayer].needKey || !!googleKey);
-  document.getElementById("attrib").textContent = baseTex ? ("目前底圖：" + baseTex.attr) : "";
+}
+function buildLayerOpts(){
+  fillLayerOpts(document.getElementById("layeropts"));
+  fillLayerOpts(document.getElementById("mlayeropts"));
+  const needKey = !!LAYERS[baseLayer].needKey || !!googleKey;
+  ["keyrow","mkeyrow"].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.classList.toggle("show", needKey);
+  });
+  ["attrib","mattrib"].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.textContent = baseTex ? ("目前底圖：" + baseTex.attr) : "";
+  });
   const al = document.getElementById("attrline");
   if(al) al.textContent = "底圖來源：" + (baseTex ? baseTex.attr : (LAYERS[baseLayer] ? LAYERS[baseLayer].attr : ""));
   const lb = document.getElementById("layerbtn");
@@ -949,7 +1138,10 @@ function drawSpots(B, t){
     drawMarker(s, B, t, isActive, isSel);
   });
   // labels on top: ordinary ones first, active station last
-  list.forEach(s=>{ if(active!==s.key) drawLabel(s, B, false); });
+  // 窄螢幕且遠景時只標 A 級景點，避免標籤互相重疊（拉近後恢復全部）
+  const sparse = isCompact() && cam.dist > fitDistance().dist*0.55;
+  const showLabel = s => (s.key===active || s.key===selected || s.key===hoverKey) || (!sparse || s.tier==="A");
+  list.forEach(s=>{ if(active!==s.key && showLabel(s)) drawLabel(s, B, false); });
   list.forEach(s=>{ if(active===s.key) drawLabel(s, B, true); });
 }
 
@@ -1120,7 +1312,8 @@ function roundRect(ctx,x,y,w,h,r){
 }
 
 function drawNorth(B){
-  const cx = W - (panelOpen()? panelWidth()+64 : 64), cy = 250;
+  const cx = isCompact() ? 30 : W - (panelOpen()? panelWidth()+64 : 64);
+  const cy = isCompact() ? Math.max(170, H*0.33) : 250;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-cam.yaw);
@@ -1147,16 +1340,130 @@ function drawScale(){
 /* ============================================================
    interaction
    ============================================================ */
-let drag = null;
+/* ============================================================
+   interaction：滑鼠 + 觸控手勢（平移 / 雙指縮放 / 雙擊縮放 / 慣性滑動）
+   ============================================================ */
+const ZMIN = 1200, ZMAX = 60000;
+let drag = null;                 // 單指／單鍵平移
+let pointers = new Map();        // 目前按下的指標
+let pinch = null;                // 雙指縮放狀態
+let inertia = null;              // 慣性滑動速度
+let inertiaRaf = null;
+let zoomAnim = null;
+let lastTap = { t:0, x:0, y:0 };
+let lastMove = { t:0, x:0, y:0 };
+
+function zoomLimit(d){ return Math.max(ZMIN, Math.min(ZMAX, d)); }
+function rubberZoom(d){            // 超出範圍時的橡皮筋阻尼
+  if(d < ZMIN) return ZMIN - (ZMIN - d)*0.35;
+  if(d > ZMAX) return ZMAX + (d - ZMAX)*0.35;
+  return d;
+}
+// 讓地面點 g 固定在螢幕座標 (sx,sy)：以數值法反解相機中心
+function anchorGround(g, sx, sy){
+  for(let i=0;i<3;i++){
+    const B = camBasis();
+    const p = projectPoint(g.x, 0, g.z, B);
+    if(!p) break;
+    const dsx = sx - p.x, dsy = sy - p.y;
+    if(Math.abs(dsx) < 0.4 && Math.abs(dsy) < 0.4) break;
+    const wpp = cam.dist / fpx;
+    const gl = Math.hypot(B.fx, B.fz) || 1;
+    cam.tx += -dsx*wpp*B.rx + dsy*wpp*(B.fx/gl);
+    cam.tz += -dsx*wpp*B.rz + dsy*wpp*(B.fz/gl);
+  }
+}
+function zoomAt(dist, sx, sy){
+  const g = groundAt(sx, sy, camBasis());
+  cam.dist = zoomLimit(dist);
+  cam.targetDist = cam.dist;
+  if(g) anchorGround(g, sx, sy);
+}
+function animateZoom(target, g, sx, sy){
+  const from = cam.dist, t0 = performance.now(), dur = 340;
+  zoomAnim = { t0, dur, from, to:zoomLimit(target), g, sx, sy };
+  const step = (now)=>{
+    if(!zoomAnim) return;
+    const k = Math.min(1, (now-zoomAnim.t0)/zoomAnim.dur);
+    const e = 1 - Math.pow(1-k, 3);
+    cam.dist = zoomAnim.from + (zoomAnim.to - zoomAnim.from)*e;
+    cam.targetDist = cam.dist;
+    if(zoomAnim.g) anchorGround(zoomAnim.g, zoomAnim.sx, zoomAnim.sy);
+    if(k < 1) requestAnimationFrame(step); else zoomAnim = null;
+  };
+  requestAnimationFrame(step);
+}
+function doubleTapZoom(x, y){
+  const fit = fitDistance().dist;
+  const target = (cam.dist > fit*0.72) ? fit : Math.max(ZMIN, cam.dist*0.45);
+  const g = groundAt(x, y, camBasis());
+  animateZoom(target, g, x, y);
+}
+function cancelInertia(){ inertia = null; }
+function startInertia(){
+  if(!inertia || inertiaRaf) return;
+  if(Math.hypot(inertia.vx, inertia.vy) < 0.12){ inertia = null; return; }
+  let last = performance.now();
+  const step = (now)=>{
+    if(!inertia){ inertiaRaf = null; return; }
+    const dt = Math.min(0.048, (now-last)/1000); last = now;
+    const B = camBasis();
+    const wpp = cam.dist / fpx;
+    const gl = Math.hypot(B.fx,B.fz) || 1;
+    const dx = inertia.vx * dt * 1000, dy = inertia.vy * dt * 1000;
+    cam.tx -= dx*wpp*B.rx; cam.tz -= dx*wpp*B.rz;
+    cam.tx += dy*wpp*(B.fx/gl); cam.tz += dy*wpp*(B.fz/gl);
+    inertia.vx *= 0.93; inertia.vy *= 0.93;
+    if(Math.hypot(inertia.vx, inertia.vy) < 0.05){ inertia = null; inertiaRaf = null; return; }
+    inertiaRaf = requestAnimationFrame(step);
+  };
+  inertiaRaf = requestAnimationFrame(step);
+}
+function pinchInfo(){
+  const ps = Array.from(pointers.values());
+  if(ps.length < 2) return null;
+  const dx = ps[0].cx - ps[1].cx, dy = ps[0].cy - ps[1].cy;
+  return {
+    d: Math.hypot(dx, dy),
+    mx: (ps[0].x + ps[1].x)/2, my: (ps[0].y + ps[1].y)/2
+  };
+}
+
 canvas.addEventListener("pointerdown", e=>{
-  canvas.setPointerCapture(e.pointerId);
-  const B = camBasis();
-  const g = groundAt(e.offsetX, e.offsetY, B);
-  drag = { x:e.clientX, y:e.clientY, g:g, rotate:(e.button===2||e.shiftKey||e.ctrlKey), moved:false };
-  canvas.classList.add("dragging");
+  try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+  pointers.set(e.pointerId, { cx:e.clientX, cy:e.clientY, x:e.offsetX, y:e.offsetY });
+  cancelInertia();
+  zoomAnim = null;
+  if(pointers.size >= 2){
+    const info = pinchInfo();
+    const g0 = info ? groundAt(info.mx, info.my, camBasis()) : null;
+    pinch = { d0: Math.max(1, info?info.d:1), dist0: cam.dist, g0 };
+    drag = null;
+    canvas.classList.remove("dragging");
+  } else {
+    const B = camBasis();
+    const g = groundAt(e.offsetX, e.offsetY, B);
+    drag = { x:e.clientX, y:e.clientY, g:g,
+             rotate:(e.pointerType==='mouse' && (e.button===2 || e.shiftKey || e.ctrlKey)),
+             moved:false };
+    canvas.classList.add("dragging");
+    lastMove = { t:performance.now(), x:e.clientX, y:e.clientY };
+  }
 });
 canvas.addEventListener("pointermove", e=>{
-  const B = camBasis();
+  const p = pointers.get(e.pointerId);
+  if(p){ p.cx = e.clientX; p.cy = e.clientY; p.x = e.offsetX; p.y = e.offsetY; }
+  if(pinch && pointers.size >= 2){
+    const info = pinchInfo();
+    if(info){
+      const scale = pinch.d0 / Math.max(1, info.d);
+      cam.dist = rubberZoom(pinch.dist0 * scale);
+      cam.targetDist = cam.dist;
+      if(pinch.g0) anchorGround(pinch.g0, info.mx, info.my);
+    }
+    hideTip();
+    return;
+  }
   if(drag){
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if(Math.abs(dx)+Math.abs(dy) > 3) drag.moved = true;
@@ -1165,6 +1472,7 @@ canvas.addEventListener("pointermove", e=>{
       cam.pitch = Math.max(0.22, Math.min(1.45, cam.pitch + dy*0.004));
       cam.targetPitch = cam.pitch;
     }else{
+      const B = camBasis();
       const wpp = cam.dist / fpx;
       const rx = B.rx, rz = B.rz;
       const gx = B.fx, gz = B.fz;
@@ -1175,10 +1483,14 @@ canvas.addEventListener("pointermove", e=>{
       cam.tz += dy*wpp*(gz/gl);
     }
     drag.x = e.clientX; drag.y = e.clientY;
+    const now = performance.now();
+    const dt = Math.max(1, now - lastMove.t);
+    inertia = { vx:(e.clientX - lastMove.x)/dt, vy:(e.clientY - lastMove.y)/dt };
+    lastMove = { t:now, x:e.clientX, y:e.clientY };
     hideTip();
     return;
   }
-  // hover
+  if(e.pointerType !== 'mouse') return;
   const hit = pick(e.offsetX, e.offsetY);
   if(hit !== hoverKey){
     hoverKey = hit;
@@ -1186,25 +1498,42 @@ canvas.addEventListener("pointermove", e=>{
   }else if(hit){ showTip(hit, e.offsetX, e.offsetY); }
 });
 function endDrag(e){
-  if(drag && !drag.moved && !drag.rotate){
+  const wasPinch = !!pinch;
+  pointers.delete(e.pointerId);
+  if(pinch && pointers.size < 2) pinch = null;
+  if(drag && !drag.moved && !drag.rotate && !wasPinch){
     const hit = pick(e.offsetX, e.offsetY);
-    if(hit){ select(hit, true); }
-    else {
-      // click on empty ground: deselect
-      select(null);
+    const now = performance.now();
+    const isDouble = (now - lastTap.t < 330) && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 38;
+    if(isDouble){
+      lastTap = { t:0, x:0, y:0 };
+      doubleTapZoom(e.offsetX, e.offsetY);
+    } else {
+      lastTap = { t:now, x:e.clientX, y:e.clientY };
+      if(hit){
+        select(hit, true);
+        if(isCompact()) setSheetTab("spots");
+      } else {
+        select(null);
+      }
     }
+  } else if(drag && drag.moved){
+    startInertia();
   }
   drag = null; canvas.classList.remove("dragging");
 }
 canvas.addEventListener("pointerup", endDrag);
-canvas.addEventListener("pointercancel", ()=>{ drag=null; canvas.classList.remove("dragging"); });
+canvas.addEventListener("pointercancel", e=>{
+  pointers.delete(e.pointerId);
+  if(pinch && pointers.size < 2) pinch = null;
+  drag = null; canvas.classList.remove("dragging");
+});
 canvas.addEventListener("pointerleave", ()=>{ hoverKey=null; hideTip(); });
 canvas.addEventListener("contextmenu", e=>e.preventDefault());
 canvas.addEventListener("wheel", e=>{
   e.preventDefault();
   const k = Math.exp(e.deltaY*0.0014);
-  cam.dist = Math.max(1200, Math.min(36000, cam.dist*k));
-  cam.targetDist = cam.dist;
+  zoomAt(cam.dist*k, e.offsetX, e.offsetY);
 }, {passive:false});
 
 function pick(x,y){
@@ -1236,18 +1565,21 @@ function select(key, flyTo){
   renderPanel();
   if(key && flyTo){
     const s = BYKEY[key];
-    flyToSpot(s, Math.min(cam.dist, 6400));
+    flyToSpot(s, Math.min(cam.dist, spotDist()));
   }
   if(key){ active = key; }
 }
-function renderPanel(){
-  const body = document.getElementById("panelbody");
-  const q = (document.getElementById("search").value||"").trim().toLowerCase();
-  let html = "";
-  if(selected){
-    const s = BYKEY[selected];
-    const idx = SPOTS.indexOf(s)+1;
-    html += '<div class="card">'+
+// 窄螢幕需要拉得更遠，取景才與桌機一致（圖釘不會大到佔滿畫面）
+function spotDist(){
+  const base = 6400;
+  if(!isCompact()) return base;
+  const k = Math.sqrt(Math.max(1, 1440/Math.max(320, W)));
+  return Math.max(base, Math.min(20000, base*k));
+}
+function cardHTMLFor(s){
+  if(!s) return "";
+  const idx = SPOTS.indexOf(s)+1;
+  return '<div class="card">'+
       '<div class="ph">'+
         (s.photo && s.photo.data ? '<img src="'+s.photo.data+'" alt="'+s.label+'">' : '<div style="display:grid;place-items:center;height:100%;color:#5f7a90;font-size:12px">照片暫缺</div>')+
         '<div class="badge"><b>'+s.tier+'</b> · '+s.t.name+' · NO.'+String(idx).padStart(2,"0")+'</div>'+
@@ -1268,14 +1600,17 @@ function renderPanel(){
         '</div>'+
       '</div>'+
     '</div>';
-  } else {
-    html += '<div class="empty"><b>點一個圖釘開始</b>'+
-      '地圖上的 23 個微縮圖釘依推薦層級分三色三高。<br>'+
-      '左鍵拖曳平移、滾輪縮放、右鍵拖曳旋轉視角。<br>'+
-      '用底部路線導覽，可以逐站自動飛航並解說。'+
-      '</div>';
-  }
-  html += '<div class="listhead"><span>全部景點 ('+SPOTS.length+')</span><span>'+(q?('搜尋：'+q):'依層級分色')+'</span></div>';
+}
+function emptyHTML(touch){
+  return '<div class="empty"><b>點一個圖釘開始</b>'+
+    '地圖上的 23 個微縮圖釘依推薦層級分三色三高。<br>'+
+    (touch ? '單指拖曳平移、雙指縮放、雙擊放大。<br>' : '左鍵拖曳平移、滾輪縮放、右鍵拖曳旋轉視角。<br>')+
+    '用底部路線導覽，可以逐站自動飛航並解說。'+
+    '</div>';
+}
+function listHTML(q){
+  q = (q||"").trim().toLowerCase();
+  let html = '<div class="listhead"><span>全部景點 ('+SPOTS.length+')</span><span>'+(q?('搜尋：'+q):'依層級分色')+'</span></div>';
   const filtered = SPOTS.filter(s=>{
     if(!q) return true;
     const hay = (s.label+s.city+s.tagline+s.highlights.join("")+s.tips.join("")+s.key).toLowerCase();
@@ -1289,10 +1624,32 @@ function renderPanel(){
       '<div class="dot" style="background:'+s.t.color+'"></div>'+
     '</div>';
   });
-  body.innerHTML = html;
-  body.querySelectorAll(".spotrow").forEach(r=>{
-    r.addEventListener("click", ()=>{ select(r.getAttribute("data-k"), true); });
+  if(!filtered.length) html += '<div class="empty">找不到符合「'+q+'」的景點。</div>';
+  return html;
+}
+function bindSpotRows(root){
+  if(!root) return;
+  root.querySelectorAll(".spotrow").forEach(r=>{
+    r.addEventListener("click", ()=>{
+      select(r.getAttribute("data-k"), true);
+      if(isCompact()) setSheetTab("spots");
+    });
   });
+}
+function renderPanel(){
+  const body = document.getElementById("panelbody");
+  const q = (document.getElementById("search").value||"").trim().toLowerCase();
+  body.innerHTML = (selected ? cardHTMLFor(BYKEY[selected]) : emptyHTML(false)) + listHTML(q);
+  bindSpotRows(body);
+  renderMobile();
+}
+function renderMobile(){
+  const spotBox = document.getElementById("mspots");
+  if(!spotBox) return;
+  const q = (document.getElementById("msearch").value||"").trim().toLowerCase();
+  spotBox.innerHTML = (selected ? cardHTMLFor(BYKEY[selected]) : "") + listHTML(q);
+  bindSpotRows(spotBox);
+  renderTourPane();
 }
 
 /* ============================================================
@@ -1318,9 +1675,12 @@ function stepFly(now){
 /* ============================================================
    tour
    ============================================================ */
-function buildRouteChips(){
-  const wrap = document.getElementById("routechips");
-  wrap.innerHTML = DATA.routes.map(r=>'<button class="rchip'+(r.id===routeId?" on":"")+'" data-r="'+r.id+'">'+r.name+'</button>').join("");
+function routeChipsHTML(){
+  return DATA.routes.map(r=>'<button class="rchip'+(r.id===routeId?" on":"")+'" data-r="'+r.id+'">'+r.name+'</button>').join("");
+}
+function fillRouteChips(wrap){
+  if(!wrap) return;
+  wrap.innerHTML = routeChipsHTML();
   wrap.querySelectorAll(".rchip").forEach(b=>{
     b.addEventListener("click", ()=>{
       routeId = b.getAttribute("data-r");
@@ -1336,6 +1696,14 @@ function buildRouteChips(){
     });
   });
 }
+function buildRouteChips(){
+  fillRouteChips(document.getElementById("routechips"));
+  fillRouteChips(document.getElementById("mroutechips"));
+  const r = route();
+  const desc = document.getElementById("mroutedesc");
+  if(desc && r) desc.textContent = r.desc + "（共 "+r.steps.length+" 站）";
+  updateTourPos();
+}
 function routeIndex(){
   const r = route(); return r ? r.steps.indexOf(active) : -1;
 }
@@ -1343,9 +1711,28 @@ function updateTourPos(){
   const r = route();
   if(!r) return;
   const i = routeIndex();
-  document.getElementById("tourpos").textContent = (i>=0? (i+1)+"/"+r.steps.length : "—");
+  const pos = (i>=0? (i+1)+"/"+r.steps.length : "—");
   const s = i>=0? BYKEY[r.steps[i]] : null;
-  document.getElementById("tourname").textContent = s? s.label : "選擇路線開始導覽";
+  const name = s? s.label : "選擇路線開始導覽";
+  document.getElementById("tourpos").textContent = pos;
+  document.getElementById("tourname").textContent = name;
+  const mp = document.getElementById("mtourpos"), mn = document.getElementById("mtourname");
+  if(mp) mp.textContent = pos;
+  if(mn) mn.textContent = name;
+  const mb = document.getElementById("mplay");
+  if(mb) mb.textContent = playing ? "❚❚" : "▶";
+  renderTourCard(s);
+}
+function renderTourCard(s){
+  const box = document.getElementById("mtourcard");
+  if(!box) return;
+  box.innerHTML = s ? cardHTMLFor(s) :
+    '<div class="empty"><b>尚未開始導覽</b>選擇路線後按播放，就會逐站自動飛航並語音解說。</div>';
+}
+function renderTourPane(){
+  const r = route();
+  const i = routeIndex();
+  renderTourCard((r && i>=0) ? BYKEY[r.steps[i]] : null);
 }
 function goStep(delta, flyCam){
   const r = route(); if(!r||!r.steps.length) return;
@@ -1363,6 +1750,7 @@ function startTour(){
   if(playing) return;
   playing = true;
   document.getElementById("play").textContent = "❚❚";
+  document.getElementById("mplay").textContent = "❚❚";
   if(routeIndex()<0) goStep(0, true);
   else goStep(0, true);
   scheduleTour();
@@ -1371,6 +1759,7 @@ function startTour(){
 function stopTour(){
   playing = false;
   document.getElementById("play").textContent = "▶";
+  document.getElementById("mplay").textContent = "▶";
   if(tourTimer) cancelAnimationFrame(tourTimer);
   tourTimer = null;
   if("speechSynthesis" in window && voiceOn) speechSynthesis.cancel();
@@ -1407,18 +1796,157 @@ function toast(msg){
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
 }
-document.getElementById("search").addEventListener("input", renderPanel);
+/* ============================================================
+   compact 模式：底部抽屜（Material 3 bottom sheet）＋底部導覽列
+   ============================================================ */
+const sheetEl = document.getElementById("sheet");
+const scrimEl = document.getElementById("scrim");
+const grabberEl = document.getElementById("grabber");
+const tabsEl = document.querySelector(".sheettabs");
+const navEl = document.getElementById("mobilenav");
+let sheetTab = "spots";
+let sheetY = 0, sheetMode = "peek", sheetDrag = null, sheetDragMoved = false;
+
+function sheetMetrics(){
+  const m = {};
+  m.h = sheetEl.getBoundingClientRect().height || Math.round(window.innerHeight*0.9);
+  m.peekH = Math.min(168, m.h);
+  m.halfH = Math.round(window.innerHeight*0.54);
+  m.navH = navEl.getBoundingClientRect().height || 58;
+  return m;
+}
+function snapOffsets(){
+  const m = sheetMetrics();
+  return { full:0, half:Math.max(0, m.h - m.halfH), peek:Math.max(0, m.h - m.peekH) };
+}
+function paintSheet(y){
+  sheetY = y;
+  sheetEl.style.setProperty("--sheet-y", Math.round(y)+"px");
+  const off = snapOffsets();
+  scrimEl.classList.toggle("on", y < off.peek - 10);
+  const m = sheetMetrics();
+  viewShiftYTarget = -(Math.max(0, m.h - y) + m.navH)/2;
+}
+function animateSheetTo(target){
+  sheetEl.classList.remove("dragging");
+  void sheetEl.offsetWidth;
+  paintSheet(target);
+}
+function setSheetMode(mode){
+  const off = snapOffsets();
+  sheetMode = (off[mode] !== undefined) ? mode : "peek";
+  animateSheetTo(off[sheetMode]);
+}
+function setSheetTab(tab, expand){
+  sheetTab = tab;
+  document.querySelectorAll(".stab").forEach(b=>{
+    const on = b.getAttribute("data-tab") === tab;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll(".mnav").forEach(b=>{
+    b.classList.toggle("on", b.getAttribute("data-tab") === tab);
+  });
+  document.querySelectorAll(".pane").forEach(p=>{
+    p.classList.toggle("on", p.id === "pane-"+tab);
+  });
+  if(isCompact() && expand !== false){
+    const off = snapOffsets();
+    if(sheetY > off.half + 2) animateSheetTo(off.half);
+  }
+}
+function sheetDragStart(e){
+  if(!isCompact()) return;
+  sheetDrag = { id:e.pointerId, startY:e.clientY, startSheetY:sheetY, lastY:e.clientY, lastT:performance.now(), vel:0 };
+  sheetDragMoved = false;
+  try{ grabberEl.setPointerCapture(e.pointerId); }catch(_){}
+  sheetEl.classList.add("dragging");
+}
+function sheetDragMove(e){
+  if(!sheetDrag || e.pointerId !== sheetDrag.id) return;
+  const now = performance.now();
+  const dy = e.clientY - sheetDrag.lastY;
+  const dt = Math.max(1, now - sheetDrag.lastT);
+  sheetDrag.vel = dy/dt;
+  sheetDrag.lastY = e.clientY; sheetDrag.lastT = now;
+  if(Math.abs(e.clientY - sheetDrag.startY) > 8) sheetDragMoved = true;
+  const off = snapOffsets();
+  let y = sheetDrag.startSheetY + (e.clientY - sheetDrag.startY);   // 跟手：往下拉 → 面板下移
+  if(y < off.full) y = off.full + (y - off.full)*0.22;      // 上緣橡皮筋
+  if(y > off.peek) y = off.peek + (y - off.peek)*0.22;      // 下緣橡皮筋
+  paintSheet(y);
+}
+function sheetDragEnd(){
+  if(!sheetDrag) return;
+  const off = snapOffsets();
+  const order = [off.full, off.half, off.peek].sort((a,b)=>a-b);
+  let idx = 0, best = Infinity;
+  order.forEach((o,i)=>{ const d = Math.abs(o - sheetY); if(d < best){ best = d; idx = i; } });
+  let target = order[idx];
+  const v = sheetDrag.vel;
+  if(v > 0.45) target = order[Math.min(order.length-1, idx+1)];
+  else if(v < -0.45) target = order[Math.max(0, idx-1)];
+  sheetDrag = null;
+  sheetEl.classList.remove("dragging");
+  void sheetEl.offsetWidth;
+  paintSheet(target);
+  const off2 = snapOffsets();
+  sheetMode = (target <= off2.full+2) ? "full" : (target <= off2.half+2 ? "half" : "peek");
+}
+[grabberEl, tabsEl].forEach(el=>{
+  el.addEventListener("pointerdown", sheetDragStart);
+  el.addEventListener("pointermove", sheetDragMove);
+  el.addEventListener("pointerup", sheetDragEnd);
+  el.addEventListener("pointercancel", sheetDragEnd);
+});
+grabberEl.addEventListener("keydown", e=>{
+  if(e.key === "Enter" || e.key === " "){ e.preventDefault(); setSheetMode(sheetMode === "peek" ? "half" : "peek"); }
+});
+tabsEl.addEventListener("click", e=>{
+  if(sheetDragMoved){ sheetDragMoved = false; return; }
+  const b = e.target.closest(".stab");
+  if(!b) return;
+  setSheetTab(b.getAttribute("data-tab"));
+});
+scrimEl.addEventListener("click", ()=> setSheetMode("peek"));
+navEl.addEventListener("click", e=>{
+  const b = e.target.closest(".mnav");
+  if(!b) return;
+  const tab = b.getAttribute("data-tab");
+  if(tab === sheetTab){ setSheetMode(sheetMode === "peek" ? "half" : "peek"); return; }
+  setSheetTab(tab, false);
+  setSheetMode("half");
+});
+
+/* ============================================================
+   UI wiring
+   ============================================================ */
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+const searchEl = document.getElementById("search");
+const msearchEl = document.getElementById("msearch");
+searchEl.addEventListener("input", ()=>{ msearchEl.value = searchEl.value; renderPanel(); });
+msearchEl.addEventListener("input", ()=>{ searchEl.value = msearchEl.value; renderPanel(); });
 document.getElementById("play").addEventListener("click", ()=>{ playing? stopTour(): startTour(); });
+document.getElementById("mplay").addEventListener("click", ()=>{ playing? stopTour(): startTour(); });
 document.getElementById("prev").addEventListener("click", ()=>{ goStep(-1, true); });
 document.getElementById("next").addEventListener("click", ()=>{ goStep(1, true); });
-document.getElementById("voice").addEventListener("click", e=>{
+document.getElementById("mprev").addEventListener("click", ()=>{ goStep(-1, true); });
+document.getElementById("mnext").addEventListener("click", ()=>{ goStep(1, true); });
+function toggleVoice(btn){
   voiceOn = !voiceOn;
-  e.currentTarget.classList.toggle("on", voiceOn);
+  document.getElementById("voice").classList.toggle("on", voiceOn);
+  document.getElementById("mvoice").classList.toggle("on", voiceOn);
   if(voiceOn){ speak(); toast("語音朗讀開啟（zh-TW）"); }
   else{ if("speechSynthesis" in window) speechSynthesis.cancel(); toast("語音朗讀關閉"); }
-});
-document.getElementById("zin").addEventListener("click", ()=>{ cam.dist=Math.max(1200,cam.dist*0.75); });
-document.getElementById("zout").addEventListener("click", ()=>{ cam.dist=Math.min(36000,cam.dist*1.33); });
+}
+document.getElementById("voice").addEventListener("click", toggleVoice);
+document.getElementById("mvoice").addEventListener("click", toggleVoice);
+document.getElementById("zin").addEventListener("click", ()=>{ zoomAt(cam.dist*0.75, W/2 + viewShift, H/2 + viewShiftY); });
+document.getElementById("zout").addEventListener("click", ()=>{ zoomAt(cam.dist*1.33, W/2 + viewShift, H/2 + viewShiftY); });
 document.getElementById("reset").addEventListener("click", ()=>{ home(); });
 document.getElementById("pitch").addEventListener("click", e=>{
   pitch3d = !pitch3d;
@@ -1436,21 +1964,25 @@ document.getElementById("layerbtn").addEventListener("click", ()=>{
   document.getElementById("layerbtn").classList.toggle("on", !pop.classList.contains("hidden") || baseLayer!=="model");
 });
 document.getElementById("gkey").value = googleKey;
-document.getElementById("keysave").addEventListener("click", ()=>{
-  const v = (document.getElementById("gkey").value||"").trim();
+document.getElementById("mgkey").value = googleKey;
+function applyGoogleKey(v){
   googleKey = v;
   if(v) localStorage.setItem("taipeiGoogleKey", v); else localStorage.removeItem("taipeiGoogleKey");
+  document.getElementById("gkey").value = v;
+  document.getElementById("mgkey").value = v;
   buildLayerOpts();
   if(v && (baseLayer==="groad" || baseLayer==="gsat")){ setBaseLayer(baseLayer, true); }
   else if(v){ toast("金鑰已儲存，選擇 Google 圖層即可套用"); }
   else { toast("已清除金鑰"); }
+}
+document.getElementById("keysave").addEventListener("click", ()=>{
+  applyGoogleKey((document.getElementById("gkey").value||"").trim());
 });
-document.getElementById("keyclear").addEventListener("click", ()=>{
-  googleKey = ""; localStorage.removeItem("taipeiGoogleKey");
-  document.getElementById("gkey").value = "";
-  buildLayerOpts();
-  toast("已清除金鑰");
+document.getElementById("mkeysave").addEventListener("click", ()=>{
+  applyGoogleKey((document.getElementById("mgkey").value||"").trim());
 });
+document.getElementById("keyclear").addEventListener("click", ()=>{ applyGoogleKey(""); });
+document.getElementById("mkeyclear").addEventListener("click", ()=>{ applyGoogleKey(""); });
 function togglePanel(open){
   const isCollapsed = document.body.classList.contains("collapsed");
   const willOpen = (open===undefined) ? isCollapsed : !!open;
@@ -1462,20 +1994,52 @@ document.getElementById("handle").addEventListener("click", ()=>togglePanel());
 document.getElementById("closebtn").addEventListener("click", ()=>togglePanel(false));
 document.getElementById("openbtn").addEventListener("click", ()=>togglePanel(true));
 window.addEventListener("keydown", e=>{
-  if(e.key==="Escape"){ togglePanel(false); }
+  if(e.key==="Escape"){ if(isCompact()) setSheetMode("peek"); else togglePanel(false); }
   if(e.key==="ArrowRight"){ goStep(1,true); }
   if(e.key==="ArrowLeft"){ goStep(-1,true); }
   if(e.key===" "){ e.preventDefault(); playing? stopTour():startTour(); }
 });
-function home(){
+let fitCache = {w:0, h:0, pitch:0, cx:0, cz:0, dist:20000};
+function fitDistance(){
+  // 以「實際可見的地圖區域」計算：桌機扣除側欄，行動版扣除底部抽屜與導覽列
+  const visW = Math.max(160, W - (isCompact() ? 0 : panelWidth()));
+  const visH = Math.max(160, H - (isCompact() ? 226 : 0));
+  if(fitCache.w===visW && fitCache.h===visH && Math.abs(fitCache.pitch-cam.pitch)<0.01) return fitCache;
   let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
   SPOTS.forEach(s=>{ minX=Math.min(minX,s.wx); maxX=Math.max(maxX,s.wx); minZ=Math.min(minZ,s.wz); maxZ=Math.max(maxZ,s.wz); });
-  const cx=(minX+maxX)/2, cz=(minZ+maxZ)/2;
-  const span = Math.max(maxX-minX, maxZ-minZ);
-  const dist = Math.max(12000, Math.min(40000, span*1.38));
+  // 依可見範圍與視角計算可容納全部景點的距離（窄螢幕需要拉得更遠）
+  const dw = fpx * (maxX-minX) / visW;
+  const dh = fpx * (maxZ-minZ) / (visH * Math.max(0.32, Math.sin(cam.pitch)));
+  fitCache = { w:visW, h:visH, pitch:cam.pitch, cx:(minX+maxX)/2, cz:(minZ+maxZ)/2,
+               dist: Math.max(12000, Math.min(60000, Math.max(dw, dh)*1.12)) };
+  return fitCache;
+}
+function home(){
+  const f = fitDistance();
   fly = { t0:performance.now(), dur:1300,
     from:{tx:cam.tx,tz:cam.tz,dist:cam.dist,pitch:cam.pitch},
-    to:{tx:cx, tz:cz, dist:dist, pitch:cam.pitch} };
+    to:{tx:f.cx, tz:f.cz, dist:f.dist, pitch:cam.pitch} };
+}
+
+/* ============================================================
+   layout
+   ============================================================ */
+let lastCompact = null;
+function applyLayout(){
+  const c = isCompact();
+  if(c !== lastCompact){
+    lastCompact = c;
+    sheetMode = "peek";
+    sheetDrag = null;
+    if(c) setSheetTab("spots", false);
+  }
+  if(c){
+    const off = snapOffsets();
+    paintSheet(off[sheetMode] !== undefined ? off[sheetMode] : off.peek);
+  } else {
+    viewShiftYTarget = 0;
+    scrimEl.classList.remove("on");
+  }
 }
 
 /* ============================================================
@@ -1484,10 +2048,12 @@ function home(){
 let lastT = 0;
 function loop(now){
   resize();
-  // panel offset animation
-  const target = panelOpen()? -panelWidth()/2 : 0;
+  // 桌機：側欄造成的水平位移；行動：底部抽屜造成的垂直位移
+  const target = isCompact() ? 0 : (panelOpen()? -panelWidth()/2 : 0);
   if(Math.abs(viewShift-target) > 0.5) viewShift += (target-viewShift)*0.18;
   else viewShift = target;
+  if(Math.abs(viewShiftY-viewShiftYTarget) > 0.5) viewShiftY += (viewShiftYTarget-viewShiftY)*0.18;
+  else viewShiftY = viewShiftYTarget;
   if(spin) cam.yaw += 0.0016;
   // pitch easing
   cam.pitch += (cam.targetPitch - cam.pitch)*0.12;
@@ -1500,10 +2066,20 @@ renderPanel();
 updateTourPos();
 buildLayerOpts();
 resize();
+applyLayout();
+setSheetTab("spots", false);
+{ const f = fitDistance(); cam.tx = f.cx; cam.tz = f.cz; cam.dist = cam.targetDist = f.dist; }
 requestAnimationFrame(loop);
-window.addEventListener("resize", ()=>{ resize(); });
-// restore the saved base layer (async, texture loads in background)
+window.addEventListener("resize", ()=>{ resize(); applyLayout(); });
+window.addEventListener("orientationchange", ()=>{ setTimeout(()=>{ resize(); applyLayout(); }, 220); });
+// 還原上次選擇的底圖（背景載入）
 if(baseLayer && baseLayer !== "model"){ setBaseLayer(baseLayer, true); }
+// iOS：阻擋頁面本身的雙指縮放與雙擊縮放
+["gesturestart","gesturechange","gestureend"].forEach(t=>{
+  document.addEventListener(t, e=>e.preventDefault(), {passive:false});
+});
+document.addEventListener("dblclick", e=>{ if(e.target && e.target.id === "map") e.preventDefault(); }, {passive:false});
+/*__PWA_JS__*/
 </script>
 </body>
 </html>
