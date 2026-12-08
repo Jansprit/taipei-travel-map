@@ -82,6 +82,16 @@ body.collapsed .tourbar{left:50%;max-width:min(760px, calc(100vw - 40px))}
 .iconbtn.play{background:var(--gold);color:#10202e;border-color:var(--gold);font-size:13px;font-weight:700}
 .iconbtn.play:hover{filter:brightness(1.1)}
 .iconbtn.on{background:var(--teal);color:#062019;border-color:var(--teal)}
+/* 語音朗讀中：按鈕呼吸提示，讓使用者知道還在說 */
+.iconbtn.speaking{
+  color:var(--teal);border-color:rgba(69,196,176,.55);
+  animation:speakPulse 1.5s ease-out infinite;
+}
+@keyframes speakPulse{
+  0%{box-shadow:0 0 0 0 rgba(69,196,176,.5)}
+  70%{box-shadow:0 0 0 10px rgba(69,196,176,0)}
+  100%{box-shadow:0 0 0 0 rgba(69,196,176,0)}
+}
 .tsep{width:1px;height:22px;background:var(--line)}
 .tlabel{font-size:12px;color:var(--text-faint);font-family:var(--mono);letter-spacing:.05em;white-space:nowrap}
 .tlabel b{color:var(--gold);font-weight:600}
@@ -688,6 +698,10 @@ let active = null;           // tour current spot key
 let routeId = DATA.routes[0].id;
 let playing = false, voiceOn = false;
 let tourTimer = null, tourStart = 0, TOUR_MS = 11000;
+// 語音狀態：說完之前不切下一站
+let speechToken = 0, speechBusy = false;
+let speechWatch = null, speechStartWatch = null;
+const SPEECH_MAX_WAIT = 30000;   // 語音異常卡住時的保險上限（秒數毫秒）
 let fly = null;              // camera flight
 let hoverKey = null;
 let labelBoxes = [];
@@ -1763,30 +1777,63 @@ function stopTour(){
   document.getElementById("mplay").textContent = "▶";
   if(tourTimer) cancelAnimationFrame(tourTimer);
   tourTimer = null;
+  speechToken++;                 // 作廢進行中的語音事件
+  setSpeechBusy(false);
   if("speechSynthesis" in window && voiceOn) speechSynthesis.cancel();
 }
 function scheduleTour(){
   if(tourTimer) cancelAnimationFrame(tourTimer);
   tourTimer = requestAnimationFrame(function tick(now){
     if(!playing) return;
-    if(now - tourStart >= TOUR_MS){ goStep(1, true); }
+    const elapsed = now - tourStart;
+    if(elapsed >= TOUR_MS){
+      // 語音還沒唸完就先等它唸完，避免每站的解說被硬生生切掉
+      const waiting = voiceOn && speechBusy && (elapsed - TOUR_MS) < SPEECH_MAX_WAIT;
+      if(!waiting) goStep(1, true);
+    }
     tourTimer = requestAnimationFrame(tick);
   });
 }
+function setSpeechBusy(b){
+  speechBusy = b;
+  if(!b){
+    if(speechWatch){ clearTimeout(speechWatch); speechWatch = null; }
+    if(speechStartWatch){ clearTimeout(speechStartWatch); speechStartWatch = null; }
+  }
+  ["voice","mvoice"].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.classList.toggle("speaking", !!b);
+  });
+}
 function speak(){
-  if(!voiceOn || !("speechSynthesis" in window)) return;
+  if(!voiceOn || !("speechSynthesis" in window)){ setSpeechBusy(false); return; }
   try{
-    speechSynthesis.cancel();
     const r = route(); const i = routeIndex();
-    if(i<0) return;
+    if(i<0){ setSpeechBusy(false); return; }
     const s = BYKEY[r.steps[i]];
     const txt = "第"+(i+1)+"站，"+s.label+"。"+s.tagline+" 主要看點："+s.highlights.slice(0,2).join("。")+" 小提醒："+s.tips[0];
+    const token = ++speechToken;          // 只認同一則語音的結束事件
+    setSpeechBusy(true);
+    let started = false;
+    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.lang = "zh-TW"; u.rate = 1.02; u.pitch = 1;
     const v = speechSynthesis.getVoices().find(x=>/zh[-_]?TW/i.test(x.lang)) || speechSynthesis.getVoices().find(x=>/^zh/i.test(x.lang));
     if(v) u.voice = v;
+    u.onstart = ()=>{ started = true; if(speechStartWatch){ clearTimeout(speechStartWatch); speechStartWatch = null; } };
+    u.onend = ()=>{ if(token === speechToken) setSpeechBusy(false); };
+    u.onerror = ()=>{ if(token === speechToken) setSpeechBusy(false); };
     speechSynthesis.speak(u);
-  }catch(e){}
+    // 語音引擎沒有真的開始說（沒有語音、靜音模式或被政策阻擋）→ 不等待，直接照節奏進行
+    speechStartWatch = setTimeout(()=>{
+      if(token !== speechToken) return;
+      if(!started && !speechSynthesis.speaking) setSpeechBusy(false);
+    }, 1500);
+    // 保險上限：依字數估算應有時長，引擎異常不回應時才釋放，避免導覽停滯
+    const est = Math.max(6000, txt.length*230);   // 中文約每秒 4 字
+    if(speechWatch) clearTimeout(speechWatch);
+    speechWatch = setTimeout(()=>{ if(token === speechToken) setSpeechBusy(false); }, est + 6000);
+  }catch(e){ setSpeechBusy(false); }
 }
 
 /* ============================================================
@@ -1942,7 +1989,12 @@ function toggleVoice(btn){
   document.getElementById("voice").classList.toggle("on", voiceOn);
   document.getElementById("mvoice").classList.toggle("on", voiceOn);
   if(voiceOn){ speak(); toast("語音朗讀開啟（zh-TW）"); }
-  else{ if("speechSynthesis" in window) speechSynthesis.cancel(); toast("語音朗讀關閉"); }
+  else{
+    speechToken++;
+    setSpeechBusy(false);
+    if("speechSynthesis" in window) speechSynthesis.cancel();
+    toast("語音朗讀關閉");
+  }
 }
 document.getElementById("voice").addEventListener("click", toggleVoice);
 document.getElementById("mvoice").addEventListener("click", toggleVoice);
